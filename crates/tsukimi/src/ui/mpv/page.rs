@@ -207,9 +207,14 @@ mod imp {
         #[template_child]
         pub subtitle_tracks_menu_button: TemplateChild<gtk::MenuButton>,
         #[template_child]
+        pub title_logo_frame: TemplateChild<crate::ui::widgets::fixed_bin::FixedBin>,
+        #[template_child]
+        pub title_logo_picture: TemplateChild<gtk::Picture>,
+        #[template_child]
         pub title_label1: TemplateChild<gtk::Label>,
         #[template_child]
         pub title_label2: TemplateChild<gtk::Label>,
+        pub logo_generation: Cell<u64>,
         #[template_child]
         pub sub_listbox: TemplateChild<gtk::ListBox>,
         #[template_child]
@@ -741,10 +746,16 @@ impl MPVPage {
         };
 
         self.imp().title_label1.set_text(&title1);
+        self.imp().title_label1.set_visible(true);
+        self.imp().title_logo_frame.set_visible(false);
+        self.imp()
+            .title_logo_picture
+            .set_paintable(None::<&gtk::gdk::Paintable>);
         self.imp()
             .title_label2
             .set_text(title2.as_deref().unwrap_or_default());
         self.imp().title_label2.set_visible(title2.is_some());
+        self.load_title_logo(&item);
 
         let media_title = title2
             .map(|t| format!("{title1} - {t}"))
@@ -1069,6 +1080,68 @@ impl MPVPage {
         self.imp().last_playback_position.set(end);
         self.imp().skip_segment_revealer.set_reveal_child(false);
         self.handle_callback(BackType::Back);
+    }
+
+    fn load_title_logo(&self, item: &TuItem) {
+        let imp = self.imp();
+        let generation = imp.logo_generation.get().wrapping_add(1);
+        imp.logo_generation.set(generation);
+
+        let logo_target_id = item.series_id().unwrap_or_else(|| item.id());
+        if logo_target_id.is_empty() {
+            return;
+        }
+
+        spawn(glib::clone!(
+            #[weak(rename_to = obj)]
+            self,
+            async move {
+                let info = spawn_tokio(async move {
+                    JELLYFIN_CLIENT.get_item_info(&logo_target_id).await.ok()
+                })
+                .await;
+                let Some(info) = info else {
+                    return;
+                };
+                let Some(source) =
+                    crate::ui::widgets::tu_item::select_logo_picture_source(&info)
+                else {
+                    return;
+                };
+                let Ok(file) = crate::utils::resolve_picture_file(source).await else {
+                    return;
+                };
+                let decoded = spawn_tokio(async move {
+                    tokio::task::spawn_blocking(move || {
+                        crate::ui::widgets::image_paintable::decode_texture_from_file(&file)
+                    })
+                    .await
+                    .ok()
+                    .and_then(Result::ok)
+                })
+                .await;
+                let Some(texture) = decoded else {
+                    return;
+                };
+                let imp = obj.imp();
+                if imp.logo_generation.get() != generation {
+                    return;
+                }
+                const MAX_PLAYER_LOGO_W: f32 = 200.0;
+                const MAX_PLAYER_LOGO_H: f32 = 34.0;
+                let iw = texture.width().max(1) as f32;
+                let ih = texture.height().max(1) as f32;
+                let scale = (MAX_PLAYER_LOGO_W / iw)
+                    .min(MAX_PLAYER_LOGO_H / ih)
+                    .min(1.0);
+                let w = (iw * scale).round().max(1.0) as i32;
+                let h = (ih * scale).round().max(1.0) as i32;
+                imp.title_logo_frame.set_fixed_size(w, h);
+                imp.title_logo_picture.set_paintable(Some(&texture));
+                imp.title_logo_frame.set_visible(true);
+                imp.title_label1.set_visible(false);
+            }
+        ));
     }
 
     async fn external_sub_url_without_selected_source(

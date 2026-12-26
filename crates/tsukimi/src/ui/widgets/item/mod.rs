@@ -197,6 +197,8 @@ pub(crate) mod imp {
         #[template_child]
         pub actions_row: TemplateChild<gtk::Box>,
         #[template_child]
+        pub poster_hover: TemplateChild<HoverScale>,
+        #[template_child]
         pub poster_frame: TemplateChild<FixedBin>,
         #[template_child]
         pub poster_target: TemplateChild<HeroTarget>,
@@ -283,6 +285,7 @@ pub(crate) mod imp {
                     ItemViewMode::Series | ItemViewMode::Season | ItemViewMode::Movie
                 );
             self.expect_backdrop.set(expect_backdrop);
+            obj.sync_poster_visibility();
 
             self.detail_scrolled
                 .vadjustment()
@@ -468,12 +471,26 @@ impl ItemPage {
                 }
             ));
 
-            imp.hero_split.set_sidebar(Some(&panel));
-            imp.hero_split.set_show_sidebar(true);
+            imp.sections
+                .set_custom_widget(SectionSlot::SeriesEpisodes, panel.upcast_ref());
+            imp.hero_split.set_show_sidebar(false);
             panel
         });
 
         panel.set_season_selector_visible(!single_season);
+    }
+
+    fn sync_poster_visibility(&self) {
+        let mode = self.view_mode();
+        let imp = self.imp();
+        let hide_for_cinema_backdrop = matches!(
+            mode,
+            ItemViewMode::Series
+                | ItemViewMode::Season
+                | ItemViewMode::Movie
+                | ItemViewMode::BoxSet
+        ) && (imp.expect_backdrop.get() || self.hero().has_backdrop());
+        imp.poster_hover.set_visible(!hide_for_cinema_backdrop);
     }
 
     fn episode_panel(&self) -> Option<&crate::ui::widgets::EpisodePanel> {
@@ -1315,6 +1332,7 @@ impl ItemPage {
 
         if let Ok(file) = result {
             self.hero().set_backdrop_file(&file);
+            self.sync_poster_visibility();
             self.schedule_hero_top_margin_sync();
             spawn(glib::clone!(
                 #[weak(rename_to = obj)]
@@ -1327,6 +1345,7 @@ impl ItemPage {
             ));
         } else if !self.hero().has_backdrop() {
             imp.expect_backdrop.set(false);
+            self.sync_poster_visibility();
             self.schedule_hero_top_margin_sync();
         }
     }
@@ -1443,18 +1462,17 @@ impl ItemPage {
         if page_h <= 0 {
             return;
         }
-        let target_bottom = (page_h as f64 * 0.75).round() as i32;
+        let target_bottom = (page_h as f64 * 0.72).round() as i32;
         let current_margin = imp.hero_content_box.margin_top();
-        let desired_margin_top = if let Some(bounds) =
-            imp.poster_bin.compute_bounds(&*imp.hero_overlay)
+        let desired_margin_top = if imp.poster_hover.is_visible()
+            && let Some(bounds) = imp.poster_bin.compute_bounds(&*imp.hero_overlay)
             && bounds.height() > 1.0
         {
             let current_poster_bottom = (bounds.y() + bounds.height()).round() as i32;
             (current_margin + (target_bottom - current_poster_bottom)).max(56)
         } else {
-            let poster_h = if self.is_square_poster() { 220 } else { 315 };
-            let row_h = imp.hero_header_row.height().max(poster_h);
-            (target_bottom - row_h).max(56)
+            let row_h = imp.hero_header_row.height().max(260);
+            (target_bottom - row_h).max(96)
         };
         if (current_margin - desired_margin_top).abs() >= 2 {
             imp.hero_content_box.set_margin_top(desired_margin_top);
@@ -1508,6 +1526,7 @@ impl ItemPage {
                 ));
             } else if !self.imp().backdrop_loading.get() {
                 self.imp().expect_backdrop.set(false);
+                self.sync_poster_visibility();
                 self.schedule_hero_top_margin_sync();
             }
         }

@@ -19,10 +19,6 @@ use crate::{
     },
 };
 
-pub async fn set_logo(source: PictureSource) -> Revealer {
-    set_logo_with_loaded(source, |_| {}).await
-}
-
 /// Loads a ClearLogo image using the cross-platform texture decoder (including
 /// WebP fallback on Windows) and notifies `on_loaded` with the decoded pixel
 /// dimensions once the paintable is attached.

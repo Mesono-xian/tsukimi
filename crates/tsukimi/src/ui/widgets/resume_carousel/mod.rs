@@ -7,6 +7,7 @@ use std::{
     },
     collections::HashMap,
     sync::LazyLock,
+    time::Duration,
 };
 
 use adw::{
@@ -32,9 +33,8 @@ use crate::{
             item_type::EPISODE,
         },
         widgets::{
-            circular_progress_bin::CircularProgressBin,
+            faded_backdrop::FadedBackdrop,
             fixed_bin::FixedBin,
-            hover_scale::HoverScale,
             image_paintable::paintable_from_source,
             song_widget::format_duration,
             tu_item::{
@@ -43,6 +43,7 @@ use crate::{
                 TuItemAction,
                 TuItemBasic,
                 TuItemMenuPrelude,
+                select_backdrop_picture_source,
                 select_logo_picture_source,
                 select_picture_source,
             },
@@ -51,10 +52,12 @@ use crate::{
     utils::spawn,
 };
 
-const MAX_LOGO_WIDTH: f32 = 340.0;
-const MAX_LOGO_HEIGHT: f32 = 96.0;
+const MAX_HERO_SLIDES: usize = 6;
+const MAX_LOGO_WIDTH: f32 = 380.0;
+const MAX_LOGO_HEIGHT: f32 = 104.0;
+const AUTO_ADVANCE_SECS: u64 = 8;
 
-static HUD_IMAGE_SEMAPHORE: LazyLock<tokio::sync::Semaphore> =
+static HERO_IMAGE_SEMAPHORE: LazyLock<tokio::sync::Semaphore> =
     LazyLock::new(|| tokio::sync::Semaphore::new(4));
 
 mod imp {
@@ -68,17 +71,15 @@ mod imp {
         #[template_child]
         pub revealer: TemplateChild<gtk::Revealer>,
         #[template_child]
-        pub stage: TemplateChild<ResumeSliceStage>,
+        pub stage_overlay: TemplateChild<gtk::Overlay>,
         #[template_child]
-        pub poster_hover: TemplateChild<HoverScale>,
+        pub backdrop_fader: TemplateChild<FadedBackdrop>,
         #[template_child]
-        pub poster_frame: TemplateChild<FixedBin>,
-        #[template_child]
-        pub poster_picture: TemplateChild<gtk::Picture>,
-        #[template_child]
-        pub play_progress: TemplateChild<CircularProgressBin>,
+        pub backdrop_picture: TemplateChild<gtk::Picture>,
         #[template_child]
         pub play_button: TemplateChild<gtk::Button>,
+        #[template_child]
+        pub play_button_content: TemplateChild<adw::ButtonContent>,
         #[template_child]
         pub eyebrow_box: TemplateChild<gtk::Box>,
         #[template_child]
@@ -103,13 +104,24 @@ mod imp {
         pub hero_subtitle: TemplateChild<gtk::Label>,
         #[template_child]
         pub hero_overview: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub prev_button: TemplateChild<gtk::Button>,
+        #[template_child]
+        pub next_button: TemplateChild<gtk::Button>,
+        #[template_child]
+        pub dots_box: TemplateChild<gtk::Box>,
 
-        pub poster_cache: RefCell<HashMap<String, gdk::Paintable>>,
+        pub items: RefCell<Vec<TuItem>>,
+        pub active_index: Cell<usize>,
+        pub hovering: Cell<bool>,
+        pub backdrop_cache: RefCell<HashMap<String, gdk::Paintable>>,
         pub logo_cache: RefCell<HashMap<String, gdk::Paintable>>,
         pub image_cancellables: RefCell<Vec<gio::Cancellable>>,
         pub image_generation: Cell<u64>,
-        pub poster_fade: RefCell<Option<adw::TimedAnimation>>,
+        pub backdrop_fade: RefCell<Option<adw::TimedAnimation>>,
         pub logo_fade: RefCell<Option<adw::TimedAnimation>>,
+        pub auto_timer: RefCell<Option<glib::SourceId>>,
+        pub dot_buttons: RefCell<Vec<gtk::Button>>,
         pub popover: RefCell<Option<gtk::PopoverMenu>>,
     }
 
@@ -120,10 +132,8 @@ mod imp {
         type ParentType = adw::Bin;
 
         fn class_init(klass: &mut Self::Class) {
-            CircularProgressBin::ensure_type();
+            FadedBackdrop::ensure_type();
             FixedBin::ensure_type();
-            HoverScale::ensure_type();
-            ResumeSliceStage::ensure_type();
             klass.bind_template();
             klass.bind_template_instance_callbacks();
         }
@@ -138,35 +148,39 @@ mod imp {
             self.parent_constructed();
             let obj = self.obj();
 
-            self.stage.connect_slide_changed(glib::clone!(
+            let motion = gtk::EventControllerMotion::new();
+            motion.connect_enter(glib::clone!(
                 #[weak]
                 obj,
-                move |_, _| {
-                    obj.sync_active_hud();
+                move |_, _, _| {
+                    obj.imp().hovering.set(true);
                 }
             ));
-
-            self.stage.connect_active_clicked(glib::clone!(
+            motion.connect_leave(glib::clone!(
                 #[weak]
                 obj,
                 move |_| {
-                    obj.open_active_details();
+                    obj.imp().hovering.set(false);
                 }
             ));
+            self.stage_overlay.add_controller(motion);
 
             obj.add_controller(obj.gesture_click());
         }
 
         fn dispose(&self) {
-            super::ResumeCarousel::stop_animation(&self.poster_fade);
+            super::ResumeCarousel::stop_animation(&self.backdrop_fade);
             super::ResumeCarousel::stop_animation(&self.logo_fade);
+            if let Some(source_id) = self.auto_timer.borrow_mut().take() {
+                source_id.remove();
+            }
             if let Some(popover) = self.popover.borrow_mut().take() {
                 popover.unparent();
             }
             for cancellable in self.image_cancellables.borrow_mut().drain(..) {
                 cancellable.cancel();
             }
-            self.poster_cache.borrow_mut().clear();
+            self.backdrop_cache.borrow_mut().clear();
             self.logo_cache.borrow_mut().clear();
         }
     }
@@ -199,61 +213,168 @@ impl ResumeCarousel {
             for cancellable in imp.image_cancellables.borrow_mut().drain(..) {
                 cancellable.cancel();
             }
-            imp.poster_cache.borrow_mut().clear();
+            if let Some(timer) = imp.auto_timer.borrow_mut().take() {
+                timer.remove();
+            }
+            imp.items.borrow_mut().clear();
+            imp.backdrop_cache.borrow_mut().clear();
             imp.logo_cache.borrow_mut().clear();
             imp.revealer.set_reveal_child(false);
             self.set_visible(false);
-            imp.stage.set_items(Vec::new());
             return;
         }
 
-        let tu_items: Vec<TuItem> = items
+        let limited_raw: Vec<SimpleListItem> =
+            items.into_iter().take(MAX_HERO_SLIDES).collect();
+        let tu_items: Vec<TuItem> = limited_raw
             .iter()
             .cloned()
-            .map(|raw| {
-                let tu = TuItem::from_simple(raw);
-                tu.set_is_resume(true);
-                tu
-            })
+            .map(TuItem::from_simple)
             .collect();
-        self.preload_hud_images(&items, &tu_items);
-        imp.stage.set_items(tu_items);
 
-        self.sync_active_hud();
+        let prev_active_id = self.active_item_id();
+        let next_idx = prev_active_id
+            .as_deref()
+            .and_then(|id| tu_items.iter().position(|it| it.id() == id))
+            .unwrap_or(0);
+
+        imp.active_index.set(next_idx);
+        imp.items.replace(tu_items.clone());
+
+        self.preload_slide_images(&limited_raw, &tu_items);
+        self.rebuild_dots(tu_items.len());
+        self.sync_active_slide(false);
+        self.restart_auto_timer();
+
         self.set_visible(true);
         imp.revealer.set_reveal_child(true);
     }
 
     pub fn remove_item(&self, item_id: &str) {
         let imp = self.imp();
-        imp.poster_cache.borrow_mut().remove(item_id);
+        imp.backdrop_cache.borrow_mut().remove(item_id);
         imp.logo_cache.borrow_mut().remove(item_id);
-        if !imp.stage.remove_item(item_id) {
+        let remaining = {
+            let mut list = imp.items.borrow_mut();
+            list.retain(|it| it.id() != item_id);
+            list.len()
+        };
+        if remaining == 0 {
+            if let Some(timer) = imp.auto_timer.borrow_mut().take() {
+                timer.remove();
+            }
             imp.revealer.set_reveal_child(false);
             self.set_visible(false);
+            return;
         }
+        if imp.active_index.get() >= remaining {
+            imp.active_index.set(0);
+        }
+        self.rebuild_dots(remaining);
+        self.sync_active_slide(true);
     }
 
     pub fn active_item_id(&self) -> Option<String> {
-        self.imp().stage.active_item().map(|item| item.id())
+        self.active_item().map(|item| item.id())
     }
 
-    pub fn hero_cover_widget(&self, item_id: &str) -> Option<gtk::Widget> {
+    fn active_item(&self) -> Option<TuItem> {
         let imp = self.imp();
-        if self.active_item_id().as_deref() != Some(item_id) {
-            return None;
-        }
-        if !imp.poster_hover.is_visible() || !imp.poster_frame.is_mapped() {
-            return None;
-        }
-        Some(imp.poster_frame.get().upcast())
+        let list = imp.items.borrow();
+        list.get(imp.active_index.get()).cloned()
     }
 
-    pub fn reset_hover_for_hero(&self) {
-        self.imp().poster_hover.reset_hover();
+    pub fn hero_cover_widget(&self, _item_id: &str) -> Option<gtk::Widget> {
+        None
     }
 
-    fn preload_hud_images(&self, raw_items: &[SimpleListItem], tu_items: &[TuItem]) {
+    pub fn reset_hover_for_hero(&self) {}
+
+    fn restart_auto_timer(&self) {
+        let imp = self.imp();
+        if let Some(old) = imp.auto_timer.borrow_mut().take() {
+            old.remove();
+        }
+        if imp.items.borrow().len() <= 1 {
+            return;
+        }
+        let timer = glib::timeout_add_local(
+            Duration::from_secs(AUTO_ADVANCE_SECS),
+            glib::clone!(
+                #[weak(rename_to = obj)]
+                self,
+                #[upgrade_or]
+                glib::ControlFlow::Break,
+                move || {
+                    let imp = obj.imp();
+                    if !imp.hovering.get() && obj.is_mapped() && imp.items.borrow().len() > 1 {
+                        obj.step_slide(1);
+                    }
+                    glib::ControlFlow::Continue
+                }
+            ),
+        );
+        imp.auto_timer.replace(Some(timer));
+    }
+
+    fn rebuild_dots(&self, count: usize) {
+        let imp = self.imp();
+        while let Some(child) = imp.dots_box.last_child() {
+            imp.dots_box.remove(&child);
+        }
+        let multi = count > 1;
+        imp.prev_button.set_visible(multi);
+        imp.next_button.set_visible(multi);
+        imp.dots_box.set_visible(multi);
+
+        let mut buttons = Vec::with_capacity(count);
+        if multi {
+            for idx in 0..count {
+                let btn = gtk::Button::new();
+                btn.add_css_class("rex-hero-dot");
+                btn.connect_clicked(glib::clone!(
+                    #[weak(rename_to = obj)]
+                    self,
+                    move |_| {
+                        if obj.imp().active_index.get() != idx {
+                            obj.imp().active_index.set(idx);
+                            obj.sync_active_slide(true);
+                            obj.restart_auto_timer();
+                        }
+                    }
+                ));
+                imp.dots_box.append(&btn);
+                buttons.push(btn);
+            }
+        }
+        imp.dot_buttons.replace(buttons);
+    }
+
+    fn update_dot_styles(&self) {
+        let imp = self.imp();
+        let active = imp.active_index.get();
+        for (idx, btn) in imp.dot_buttons.borrow().iter().enumerate() {
+            if idx == active {
+                btn.add_css_class("active");
+            } else {
+                btn.remove_css_class("active");
+            }
+        }
+    }
+
+    fn step_slide(&self, delta: isize) {
+        let imp = self.imp();
+        let len = imp.items.borrow().len();
+        if len <= 1 {
+            return;
+        }
+        let cur = imp.active_index.get() as isize;
+        let next = (cur + delta).rem_euclid(len as isize) as usize;
+        imp.active_index.set(next);
+        self.sync_active_slide(true);
+    }
+
+    fn preload_slide_images(&self, raw_items: &[SimpleListItem], tu_items: &[TuItem]) {
         let imp = self.imp();
         let generation = imp.image_generation.get().wrapping_add(1);
         imp.image_generation.set(generation);
@@ -262,39 +383,32 @@ impl ResumeCarousel {
             cancellable.cancel();
         }
 
-        let active_ids: Vec<String> = tu_items
-            .iter()
-            .take(slice_stage::MAX_CAROUSEL_SLIDES)
-            .map(|it| it.id())
-            .collect();
-        imp.poster_cache
+        let active_ids: Vec<String> = tu_items.iter().map(|it| it.id()).collect();
+        imp.backdrop_cache
             .borrow_mut()
             .retain(|id, _| active_ids.contains(id));
         imp.logo_cache
             .borrow_mut()
             .retain(|id, _| active_ids.contains(id));
 
-        let poster_opts = CardOptions {
-            shape: CardShape::Portrait,
-            prefer_thumb: false,
-            prefer_parent_poster: true,
+        let fallback_opts = CardOptions {
+            shape: CardShape::Backdrop,
+            prefer_thumb: true,
+            prefer_parent_poster: false,
         };
 
-        for (raw, item) in raw_items
-            .iter()
-            .zip(tu_items.iter())
-            .take(slice_stage::MAX_CAROUSEL_SLIDES)
-        {
+        for (raw, item) in raw_items.iter().zip(tu_items.iter()) {
             let item_id = item.id();
 
-            if !imp.poster_cache.borrow().contains_key(&item_id)
-                && let Some(source) = select_picture_source(item, poster_opts)
+            if !imp.backdrop_cache.borrow().contains_key(&item_id)
+                && let Some(source) = select_backdrop_picture_source(item)
+                    .or_else(|| select_picture_source(item, fallback_opts))
             {
                 let cancellable = gio::Cancellable::new();
                 imp.image_cancellables
                     .borrow_mut()
                     .push(cancellable.clone());
-                let poster_id = item_id.clone();
+                let bg_id = item_id.clone();
 
                 spawn(glib::clone!(
                     #[weak(rename_to = obj)]
@@ -304,7 +418,7 @@ impl ResumeCarousel {
                             source,
                             None,
                             Some(cancellable),
-                            &HUD_IMAGE_SEMAPHORE,
+                            &HERO_IMAGE_SEMAPHORE,
                         )
                         .await
                         else {
@@ -314,15 +428,11 @@ impl ResumeCarousel {
                         if imp.image_generation.get() != generation {
                             return;
                         }
-                        imp.poster_cache
+                        imp.backdrop_cache
                             .borrow_mut()
-                            .insert(poster_id.clone(), paintable);
-                        if imp
-                            .stage
-                            .active_item()
-                            .is_some_and(|active| active.id() == poster_id)
-                        {
-                            obj.sync_active_poster(&poster_id, true);
+                            .insert(bg_id.clone(), paintable);
+                        if obj.active_item_id().as_deref() == Some(bg_id.as_str()) {
+                            obj.sync_active_backdrop(&bg_id, true);
                         }
                     }
                 ));
@@ -345,7 +455,7 @@ impl ResumeCarousel {
                             logo_source,
                             None,
                             Some(cancellable),
-                            &HUD_IMAGE_SEMAPHORE,
+                            &HERO_IMAGE_SEMAPHORE,
                         )
                         .await
                         else {
@@ -358,11 +468,7 @@ impl ResumeCarousel {
                         imp.logo_cache
                             .borrow_mut()
                             .insert(logo_id.clone(), paintable);
-                        if imp
-                            .stage
-                            .active_item()
-                            .is_some_and(|active| active.id() == logo_id)
-                        {
+                        if obj.active_item_id().as_deref() == Some(logo_id.as_str()) {
                             obj.sync_active_logo(&logo_id, true);
                         }
                     }
@@ -389,26 +495,23 @@ impl ResumeCarousel {
         slot.replace(Some(anim));
     }
 
-    fn sync_active_poster(&self, item_id: &str, animate_in: bool) {
+    fn sync_active_backdrop(&self, item_id: &str, animate_in: bool) {
         let imp = self.imp();
-        if let Some(paintable) = imp.poster_cache.borrow().get(item_id).cloned() {
-            let was_visible = imp.poster_hover.is_visible();
-            imp.poster_picture.set_paintable(Some(&paintable));
-            imp.poster_hover.set_visible(true);
-            if animate_in && !was_visible {
+        if let Some(paintable) = imp.backdrop_cache.borrow().get(item_id).cloned() {
+            imp.backdrop_picture.set_paintable(Some(&paintable));
+            if animate_in {
                 Self::fade_in_widget(
-                    &imp.poster_fade,
-                    imp.poster_picture.upcast_ref::<gtk::Widget>(),
-                    220,
+                    &imp.backdrop_fade,
+                    imp.backdrop_picture.upcast_ref::<gtk::Widget>(),
+                    320,
                 );
             } else {
-                Self::stop_animation(&imp.poster_fade);
-                imp.poster_picture.set_opacity(1.0);
+                Self::stop_animation(&imp.backdrop_fade);
+                imp.backdrop_picture.set_opacity(1.0);
             }
         } else {
-            Self::stop_animation(&imp.poster_fade);
-            imp.poster_picture.set_paintable(None::<&gdk::Paintable>);
-            imp.poster_hover.set_visible(false);
+            Self::stop_animation(&imp.backdrop_fade);
+            imp.backdrop_picture.set_paintable(None::<&gdk::Paintable>);
         }
     }
 
@@ -429,7 +532,7 @@ impl ResumeCarousel {
                 Self::fade_in_widget(
                     &imp.logo_fade,
                     imp.hero_logo.upcast_ref::<gtk::Widget>(),
-                    240,
+                    260,
                 );
             } else {
                 Self::stop_animation(&imp.logo_fade);
@@ -443,48 +546,45 @@ impl ResumeCarousel {
         }
     }
 
-    fn sync_active_hud(&self) {
+    fn sync_active_slide(&self, animate: bool) {
         let imp = self.imp();
-        let Some(item) = imp.stage.active_item() else {
+        self.update_dot_styles();
+        let Some(item) = self.active_item() else {
             return;
         };
 
         let item_id = item.id();
-        self.sync_active_poster(&item_id, false);
+        self.sync_active_backdrop(&item_id, animate);
 
         let is_episode = item.item_type() == EPISODE;
         let pos_secs = item.playback_position_ticks() / 10_000_000;
         let run_secs = item.run_time_ticks() / 10_000_000;
-        let progress = (item.played_percentage() / 100.0).clamp(0.0, 1.0);
 
         if is_episode {
             let series_title = item.series_name().unwrap_or_else(|| item.name());
             imp.hero_title.set_label(&series_title);
 
+            let ep_prefix = match (item.parent_index_number(), item.index_number()) {
+                (s, e) if s > 0 && e > 0 => format!("S{s}E{e} · "),
+                (_, e) if e > 0 => format!("E{e} · "),
+                _ => String::new(),
+            };
             let episode_name = item.name();
-            let show_sub = !episode_name.trim().is_empty() && episode_name != series_title;
-            imp.hero_subtitle.set_label(&episode_name);
-            imp.hero_subtitle.set_visible(show_sub);
+            let sub = format!("{ep_prefix}{episode_name}");
+            imp.hero_subtitle.set_label(&sub);
+            imp.hero_subtitle.set_visible(!episode_name.trim().is_empty());
         } else {
             imp.hero_title.set_label(&item.name());
-            let sub = if pos_secs > 0 {
-                format!("{} {}", gettext("Resume"), format_duration(pos_secs as i64))
-            } else if let Some(tagline) = item
+            let sub = item
                 .tagline()
                 .map(|t| t.trim().to_string())
                 .filter(|t| !t.is_empty())
-            {
-                tagline
-            } else if item.production_year() > 0 {
-                item.production_year().to_string()
-            } else {
-                String::new()
-            };
+                .unwrap_or_default();
             imp.hero_subtitle.set_label(&sub);
             imp.hero_subtitle.set_visible(!sub.is_empty());
         }
 
-        self.sync_active_logo(&item_id, false);
+        self.sync_active_logo(&item_id, animate);
 
         let rating = item
             .rating()
@@ -519,20 +619,17 @@ impl ResumeCarousel {
             imp.official_label.set_visible(false);
         }
 
-        let meta = if pos_secs > 0 && run_secs > pos_secs {
+        let mut meta_parts: Vec<String> = Vec::new();
+        if item.production_year() > 0 {
+            meta_parts.push(item.production_year().to_string());
+        }
+        if pos_secs > 0 && run_secs > pos_secs {
             let rem = (run_secs - pos_secs) as i64;
-            format!("{} {}", format_duration(rem), gettext("left"))
-        } else if pos_secs > 0 {
-            format!("{} {}", gettext("Resume"), format_duration(pos_secs as i64))
-        } else if progress > 0.005 {
-            format!("{}%", (progress * 100.0).round() as i32)
+            meta_parts.push(format!("{} {}", format_duration(rem), gettext("left")));
         } else if run_secs > 0 {
-            format_duration(run_secs as i64)
-        } else if item.production_year() > 0 {
-            item.production_year().to_string()
-        } else {
-            String::new()
-        };
+            meta_parts.push(format_duration(run_secs as i64));
+        }
+        let meta = meta_parts.join(" · ");
         imp.meta_label.set_label(&meta);
         imp.meta_label.set_visible(!meta.is_empty());
         imp.eyebrow_box.set_visible(
@@ -549,31 +646,46 @@ impl ResumeCarousel {
         imp.hero_overview.set_label(&overview);
         imp.hero_overview.set_visible(!overview.is_empty());
 
-        if progress > 0.005 {
-            imp.play_progress.animate_to(progress);
-        } else {
-            imp.play_progress.clear();
-        }
-
-        let tooltip = if pos_secs > 0 {
+        let play_label = if pos_secs > 0 {
             format!("{} {}", gettext("Resume"), format_duration(pos_secs as i64))
         } else {
             gettext("Play")
         };
-        imp.play_button.set_tooltip_text(Some(&tooltip));
+        imp.play_button_content.set_label(&play_label);
     }
 
-    fn open_active_details(&self) {
-        if let Some(item) = self.imp().stage.active_item() {
+    #[template_callback]
+    fn on_prev_clicked(&self) {
+        self.step_slide(-1);
+        self.restart_auto_timer();
+    }
+
+    #[template_callback]
+    fn on_next_clicked(&self) {
+        self.step_slide(1);
+        self.restart_auto_timer();
+    }
+
+    #[template_callback]
+    fn on_details_clicked(&self) {
+        if let Some(item) = self.active_item() {
             item.activate(self);
         }
     }
 
     #[template_callback]
     fn on_play_clicked(&self) {
-        let Some(item) = self.imp().stage.active_item() else {
+        let Some(item) = self.active_item() else {
             return;
         };
+        let is_playable = matches!(
+            item.item_type().as_str(),
+            "Movie" | "Episode" | "Video" | "MusicVideo"
+        );
+        if !is_playable {
+            item.activate(self);
+            return;
+        }
         spawn(glib::clone!(
             #[weak(rename_to = obj)]
             self,
@@ -586,7 +698,7 @@ impl ResumeCarousel {
 
 impl TuItemBasic for ResumeCarousel {
     fn item(&self) -> TuItem {
-        self.imp().stage.active_item().unwrap_or_default()
+        self.active_item().unwrap_or_default()
     }
 }
 

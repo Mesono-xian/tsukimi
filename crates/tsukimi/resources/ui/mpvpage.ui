@@ -102,12 +102,8 @@
                     <child type="start">
                       <object class="GtkBox">
                         <property name="orientation">horizontal</property>
-                        <property name="spacing">10</property>
+                        <property name="spacing">12</property>
                         <property name="valign">center</property>
-                        <style>
-                          <class name="mpv-glass-pill"/>
-                          <class name="mpv-title-pill"/>
-                        </style>
                         <child>
                           <object class="GtkButton" id="_back_button">
                             <property name="tooltip_text" translatable="yes">Stop and quit</property>
@@ -125,7 +121,26 @@
                           <object class="GtkBox" id="title_box">
                             <property name="orientation">vertical</property>
                             <property name="valign">center</property>
-                            <property name="spacing">1</property>
+                            <property name="spacing">2</property>
+                            <child>
+                              <object class="FixedBin" id="title_logo_frame">
+                                <property name="visible">false</property>
+                                <property name="halign">start</property>
+                                <property name="valign">center</property>
+                                <property name="hexpand">false</property>
+                                <property name="vexpand">false</property>
+                                <property name="child">
+                                  <object class="GtkPicture" id="title_logo_picture">
+                                    <property name="content-fit">contain</property>
+                                    <property name="hexpand">true</property>
+                                    <property name="vexpand">true</property>
+                                    <style>
+                                      <class name="mpv-title-logo"/>
+                                    </style>
+                                  </object>
+                                </property>
+                              </object>
+                            </child>
                             <child>
                               <object class="GtkLabel" id="title_label1">
                                 <property name="halign">start</property>
@@ -155,10 +170,6 @@
                         <property name="orientation">horizontal</property>
                         <property name="spacing">6</property>
                         <property name="valign">center</property>
-                        <style>
-                          <class name="mpv-glass-pill"/>
-                          <class name="mpv-tools-pill"/>
-                        </style>
                         <child>
                           <object class="GtkButton" id="network_speed_label_2">
                             <property name="valign">center</property>

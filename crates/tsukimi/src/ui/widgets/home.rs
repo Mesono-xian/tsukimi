@@ -112,6 +112,8 @@ mod imp {
         #[template_child]
         pub hishortu: TemplateChild<ResumeCarousel>,
         #[template_child]
+        pub resumehortu: TemplateChild<HortuScrolled>,
+        #[template_child]
         pub nextuphortu: TemplateChild<HortuScrolled>,
         #[template_child]
         pub libhortu: TemplateChild<HortuScrolled>,
@@ -342,6 +344,7 @@ impl HomePage {
         while let Some(event) = events.recv().await {
             match event {
                 CacheEvent::Data { data, .. } => {
+                    self.imp().resumehortu.set_items(data.items.clone());
                     self.imp().resume_items.replace(data.items);
                     self.sync_hero_carousel();
                 }
@@ -355,19 +358,26 @@ impl HomePage {
 
     fn sync_hero_carousel(&self) {
         let imp = self.imp();
-        let mut combined = imp.resume_items.borrow().clone();
-        const MIN_HERO_SLIDES: usize = 3;
-        const MAX_SUPPLEMENTED_SLIDES: usize = 6;
+        const MAX_HERO_ITEMS: usize = 6;
+        let mut combined: Vec<SimpleListItem> = Vec::with_capacity(MAX_HERO_ITEMS);
+        let mut seen: HashSet<String> = HashSet::new();
 
-        if combined.len() < MIN_HERO_SLIDES {
-            let mut seen: HashSet<String> = combined.iter().map(|it| it.id.clone()).collect();
-            for item in imp.latest_hero_pool.borrow().iter() {
-                if combined.len() >= MAX_SUPPLEMENTED_SLIDES {
-                    break;
-                }
-                if seen.insert(item.id.clone()) {
-                    combined.push(item.clone());
-                }
+        // Showcase rich-backdrop featured Movies/Series first (Rex / Apple TV+ feel),
+        // then fill remaining slots with Continue Watching items.
+        for item in imp.latest_hero_pool.borrow().iter() {
+            if combined.len() >= MAX_HERO_ITEMS {
+                break;
+            }
+            if seen.insert(item.id.clone()) {
+                combined.push(item.clone());
+            }
+        }
+        for item in imp.resume_items.borrow().iter() {
+            if combined.len() >= MAX_HERO_ITEMS {
+                break;
+            }
+            if seen.insert(item.id.clone()) {
+                combined.push(item.clone());
             }
         }
 
@@ -736,9 +746,7 @@ impl HomePage {
                             }
                         }
                         drop(pool);
-                        if self.imp().resume_items.borrow().len() < 3 {
-                            self.sync_hero_carousel();
-                        }
+                        self.sync_hero_carousel();
                     }
                     hortu.set_items(data);
                     // Once this shelf expands (or stays empty), check if the next pending shelf is now in view.

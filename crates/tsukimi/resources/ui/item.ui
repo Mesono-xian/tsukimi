@@ -50,8 +50,8 @@
                         <property name="hexpand">True</property>
                         <child type="overlay">
                           <object class="AdwClamp" id="hero_foreground">
-                            <property name="maximum-size">1080</property>
-                            <property name="tightening-threshold">600</property>
+                            <property name="maximum-size">1360</property>
+                            <property name="tightening-threshold">720</property>
                             <property name="hexpand">True</property>
                             <property name="valign">start</property>
                             <child>
@@ -59,8 +59,8 @@
                                 <property name="orientation">vertical</property>
                                 <property name="spacing">18</property>
                                 <property name="margin-top">72</property>
-                                <property name="margin-start">30</property>
-                                <property name="margin-end">30</property>
+                                <property name="margin-start">36</property>
+                                <property name="margin-end">36</property>
                                 <property name="margin-bottom">12</property>
                                 <child>
                                   <object class="GtkBox" id="hero_header_row">
@@ -68,7 +68,7 @@
                                     <property name="spacing">28</property>
                                     <property name="hexpand">True</property>
                                     <child>
-                                      <object class="HoverScale">
+                                      <object class="HoverScale" id="poster_hover">
                                         <property name="valign">end</property>
                                         <property name="halign">center</property>
                                         <property name="max-scale">1.03</property>
@@ -147,8 +147,8 @@
                     </child>
                     <child>
                       <object class="AdwClamp">
-                        <property name="maximum-size">1080</property>
-                        <property name="tightening-threshold">600</property>
+                        <property name="maximum-size">1360</property>
+                        <property name="tightening-threshold">720</property>
                         <property name="hexpand">True</property>
                         <child>
                           <object class="ItemSections" id="sections"/>

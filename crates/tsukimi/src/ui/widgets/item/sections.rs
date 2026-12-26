@@ -43,6 +43,7 @@ pub type MoreCallback = Box<dyn Fn(&gtk::Button) + 'static>;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum SectionSlot {
+    SeriesEpisodes,
     Songs,
     Movies,
     Series,
@@ -141,6 +142,10 @@ impl ItemSections {
         if let Some(old) = self.imp().slots.borrow_mut().remove(&slot) {
             self.container().remove(&old);
         }
+    }
+
+    pub fn set_custom_widget(&self, slot: SectionSlot, widget: &gtk::Widget) {
+        self.insert_slot(slot, widget.clone());
     }
 
     pub fn set_hortu(
