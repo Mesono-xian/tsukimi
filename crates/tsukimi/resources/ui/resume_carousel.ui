@@ -10,24 +10,18 @@
         <child>
           <object class="GtkOverlay" id="stage_overlay">
             <property name="hexpand">True</property>
-            <property name="height-request">520</property>
+            <property name="height-request">560</property>
             <property name="overflow">hidden</property>
             <style>
               <class name="rex-hero-stage"/>
             </style>
             <child>
-              <object class="FadedBackdrop" id="backdrop_fader">
+              <object class="GtkPicture" id="backdrop_picture">
+                <property name="can-shrink">True</property>
+                <property name="content-fit">cover</property>
                 <property name="hexpand">True</property>
                 <property name="vexpand">True</property>
-                <property name="fade-height">220</property>
-                <property name="child">
-                  <object class="GtkPicture" id="backdrop_picture">
-                    <property name="content-fit">cover</property>
-                    <property name="hexpand">True</property>
-                    <property name="vexpand">True</property>
-                    <property name="can-target">False</property>
-                  </object>
-                </property>
+                <property name="can-target">False</property>
               </object>
             </child>
             <child type="overlay">

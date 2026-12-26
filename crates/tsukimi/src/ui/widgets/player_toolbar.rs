@@ -107,6 +107,10 @@ mod imp {
     impl ObjectImpl for PlayerToolbarBox {
         fn constructed(&self) {
             self.parent_constructed();
+            self.toolbar
+                .bind_property("revealed", &*self.obj(), "visible")
+                .sync_create()
+                .build();
             self.progress_scale.set_player(Some(&self.player));
             let obj = self.obj().to_owned();
             self.player.connect_closure(

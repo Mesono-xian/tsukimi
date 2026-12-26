@@ -33,7 +33,6 @@ use crate::{
             item_type::EPISODE,
         },
         widgets::{
-            faded_backdrop::FadedBackdrop,
             fixed_bin::FixedBin,
             image_paintable::paintable_from_source,
             song_widget::format_duration,
@@ -72,8 +71,6 @@ mod imp {
         pub revealer: TemplateChild<gtk::Revealer>,
         #[template_child]
         pub stage_overlay: TemplateChild<gtk::Overlay>,
-        #[template_child]
-        pub backdrop_fader: TemplateChild<FadedBackdrop>,
         #[template_child]
         pub backdrop_picture: TemplateChild<gtk::Picture>,
         #[template_child]
@@ -132,7 +129,6 @@ mod imp {
         type ParentType = adw::Bin;
 
         fn class_init(klass: &mut Self::Class) {
-            FadedBackdrop::ensure_type();
             FixedBin::ensure_type();
             klass.bind_template();
             klass.bind_template_instance_callbacks();
@@ -205,6 +201,14 @@ impl Default for ResumeCarousel {
 impl ResumeCarousel {
     pub fn new() -> Self {
         glib::Object::new()
+    }
+
+    pub fn set_hero_height(&self, height: i32) {
+        let clamped = height.clamp(380, 920);
+        let overlay = self.imp().stage_overlay.get();
+        if (overlay.height_request() - clamped).abs() >= 4 {
+            overlay.set_height_request(clamped);
+        }
     }
 
     pub fn set_items(&self, items: Vec<SimpleListItem>) {

@@ -347,6 +347,14 @@ impl HomePage {
                     self.imp().resumehortu.set_items(data.items.clone());
                     self.imp().resume_items.replace(data.items);
                     self.sync_hero_carousel();
+                    self.sync_hero_height();
+                    glib::idle_add_local_once(glib::clone!(
+                        #[weak(rename_to = obj)]
+                        self,
+                        move || {
+                            obj.sync_hero_height();
+                        }
+                    ));
                 }
                 CacheEvent::Error(e) => {
                     self.toast(e.to_user_facing());
@@ -523,8 +531,30 @@ impl HomePage {
             }
         ));
         self.connect_map(|obj| {
+            obj.sync_hero_height();
             obj.notify_hero_header();
         });
+    }
+
+    fn sync_hero_height(&self) {
+        let imp = self.imp();
+        let page_h = imp.root.vadjustment().page_size().round() as i32;
+        if page_h <= 200 {
+            return;
+        }
+        let has_resume = !imp.resume_items.borrow().is_empty();
+        let target_h = if has_resume {
+            let resume_h = imp.resumehortu.height();
+            let reserve = if resume_h > 120 {
+                resume_h + 12
+            } else {
+                258
+            };
+            (page_h - reserve).clamp(380, 860)
+        } else {
+            ((page_h as f64) * 0.68).round() as i32
+        };
+        imp.hishortu.set_hero_height(target_h);
     }
 
     fn connect_viewport_lazy_loading(&self) {
@@ -541,6 +571,7 @@ impl HomePage {
             #[weak(rename_to = obj)]
             self,
             move |_| {
+                obj.sync_hero_height();
                 obj.load_visible_latest_shelves();
             }
         ));
