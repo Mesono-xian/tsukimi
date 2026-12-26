@@ -54,7 +54,7 @@ use crate::{
 const MAX_HERO_SLIDES: usize = 6;
 const MAX_LOGO_WIDTH: f32 = 520.0;
 const MAX_LOGO_HEIGHT: f32 = 156.0;
-const AUTO_ADVANCE_SECS: u64 = 1;
+const AUTO_ADVANCE_SECS: u64 = 5;
 
 static HERO_IMAGE_SEMAPHORE: LazyLock<tokio::sync::Semaphore> =
     LazyLock::new(|| tokio::sync::Semaphore::new(4));
@@ -309,7 +309,7 @@ impl ResumeCarousel {
                 glib::ControlFlow::Break,
                 move || {
                     let imp = obj.imp();
-                    if obj.is_mapped() && imp.items.borrow().len() > 1 {
+                    if !imp.hovering.get() && obj.is_mapped() && imp.items.borrow().len() > 1 {
                         obj.step_slide(1);
                     }
                     glib::ControlFlow::Continue
@@ -505,7 +505,7 @@ impl ResumeCarousel {
                 Self::fade_in_widget(
                     &imp.backdrop_fade,
                     imp.backdrop_picture.upcast_ref::<gtk::Widget>(),
-                    220,
+                    320,
                 );
             } else {
                 Self::stop_animation(&imp.backdrop_fade);
