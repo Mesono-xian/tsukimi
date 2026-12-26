@@ -1,8 +1,8 @@
 <div align="center">
 
-# Tsukimi（Windows 修复与界面魔改版）
+# Tsukimi — Windows x64 魔改版
 
-**基于 [tsukinaha/tsukimi](https://github.com/tsukinaha/tsukimi) 的个人修改版本，重点修复 Windows + Emby 日常观影痛点，并重做更克制、偏影院感的界面。**
+**基于 [tsukinaha/tsukimi](https://github.com/tsukinaha/tsukimi) 的个人日用分支，修补了 Windows + Emby 的几个常见坑，并按更耐看的影院风格重做了界面。**
 
 <p>
   <a href="./README.md">English</a> ·
@@ -10,9 +10,13 @@
 </p>
 
 <p>
-  <a href="https://github.com/tsukinaha/tsukimi"><img alt="Upstream" src="https://img.shields.io/badge/上游项目-tsukinaha%2Ftsukimi-5b7cfa?style=flat-square&logo=github&logoColor=white"></a>
-  <a href="./LICENSE"><img alt="License" src="https://img.shields.io/badge/协议-GPL--3.0-e05d75?style=flat-square&logo=gnu&logoColor=white"></a>
-  <img alt="Platform" src="https://img.shields.io/badge/平台-Windows%20(MSYS2%20UCRT64)%20%7C%20Linux-2ea44f?style=flat-square">
+  <a href="https://github.com/Mesono-xian/tsukimi/releases/latest"><img alt="下载 Windows x64" src="https://img.shields.io/badge/下载-Windows%20x64%20(安装版%20%2F%20免安装版)-2563eb?style=for-the-badge&logo=windows&logoColor=white"></a>
+</p>
+
+<p>
+  <a href="https://github.com/Mesono-xian/tsukimi/releases/latest"><img alt="最新版本" src="https://img.shields.io/github/v/release/Mesono-xian/tsukimi?style=flat-square&label=Release&color=16a34a"></a>
+  <a href="https://github.com/tsukinaha/tsukimi"><img alt="上游项目" src="https://img.shields.io/badge/上游-tsukinaha%2Ftsukimi-5b7cfa?style=flat-square&logo=github&logoColor=white"></a>
+  <a href="./LICENSE"><img alt="开源协议" src="https://img.shields.io/badge/协议-GPL--3.0-e05d75?style=flat-square&logo=gnu&logoColor=white"></a>
 </p>
 
 </div>
@@ -24,79 +28,82 @@
 <p align="center">
   <img src="./docs/preview-home.jpg" alt="首页轮播" width="100%" />
   <br />
-  <sub>首页 — 全幅剧照轮播与居中放大的 Emby ClearLogo 艺术字</sub>
+  <sub>首页 — 全幅剧照轮播，居中放大展示 Emby 官方 ClearLogo</sub>
 </p>
 
 <p align="center">
   <img src="./docs/preview-detail.jpg" alt="剧集详情页" width="100%" />
   <br />
-  <sub>详情页 — 全宽剧照、官方 ClearLogo、评分与规格微章，以及横向 16:9 分集卡片栏</sub>
+  <sub>详情页 — 全宽剧照、ClearLogo、评分与视频规格徽章，以及横向 16:9 分集栏</sub>
 </p>
 
 <p align="center">
   <img src="./docs/preview-player.jpg" alt="播放器控制层" width="100%" />
   <br />
-  <sub>播放器界面 — 清爽无框顶栏（自动展示 ClearLogo）与居中悬浮烟熏玻璃控制坞</sub>
+  <sub>播放器界面 — 无框顶栏自动显示 ClearLogo，底部为居中悬浮烟熏玻璃控制坞</sub>
 </p>
 
 <p align="center">
   <img src="./docs/preview-playback.jpg" alt="全屏观影效果" width="100%" />
   <br />
-  <sub>全屏播放 — 原生 mpv gpu-next 渲染与外挂字幕呈现</sub>
+  <sub>全屏播放 — 原生 mpv gpu-next 渲染，支持服务器外挂字幕实时切换</sub>
 </p>
 
 ---
 
-## 为什么会有这个魔改版
+## 直接下载（仅 Windows 64 位）
 
-原版 [Tsukimi](https://github.com/tsukinaha/tsukimi) 底层使用 `libmpv`（`gpu-next` + DirectComposition），在 Windows 上看夜景和 HDR 片源时的暗部细节与色调映射非常出色。但在上游刚恢复 Windows 支持后，配合 Emby 日常使用还存在几个比较影响体验的小毛病，例如 WebP 海报整页破图、播放页看不到全部外挂字幕、以及部分页面信息排布不够舒展。
+前往 [Releases 页面](https://github.com/Mesono-xian/tsukimi/releases/latest) 即可获取打包好的成品，无需自己折腾编译：
 
-这个分支在**完全保留原版 mpv 渲染管线与画质表现**的前提下，修补了 Windows / Emby 兼容性问题，并参考 Apple TV+ 与 iOS 端 Rex 播放器的克制审美，重构了首页、详情页与播放器控制层。
+| 文件 | 适用场景 | 说明 |
+| --- | --- | --- |
+| **`tsukimi-*-win64-setup.exe`** | 常规安装 | 支持简体中文 / 英文安装向导，自动创建开始菜单、桌面快捷方式与卸载程序 |
+| **`tsukimi-*-win64-portable.zip`** | 绿色免安装 | 解压到任意目录，直接运行 `tsukimi-win64\bin\tsukimi.exe` |
+
+> 两个包均已内置上游带 D3D12 与 DirectComposition 补丁的 `libgtk-4-1.dll` 以及最新版 `libmpv-2.dll`（`gpu-next`）。
 
 ---
 
-## 相对上游的主要改动
+## 折腾这个分支的初衷
+
+上游恢复 Windows 支持后试了一圈，Tsukimi 底层这套 `libmpv`（`gpu-next` + DirectComposition）的画面表现确实很扎实——看古装剧或暗场多的电影时，暗部灰阶不会糊成一坨死黑，HDR 色调映射也很克制。
+
+但真拿它连 Emby 当主力播放器用，刚上手还是撞上了几个挺影响体验的问题：WebP 海报大片破图、播放界面选不到服务器上挂载的全部外挂字幕、部分页面排版也偏拥挤。这个分支**没有动原版的 mpv 渲染管线**，主要把这几处 Windows / Emby 的坑填平，再顺手参考 Apple TV+ 和 iOS 端 Rex 播放器的克制风格，把首页、详情页和播放器界面重新理顺了一遍。
+
+---
+
+## 相比原版改了哪些地方
 
 ### Windows 与 Emby 问题修复
-- **全站 WebP 图片解码兜底**：在非 Linux 平台引入纯 Rust `image` 解码兜底，覆盖首页海报、背景剧照、详情页 ClearLogo 艺术字、账号头像、进度条缩略图与底部音乐封面，解决 Emby / 反代 CDN 下发 WebP 导致的破图或空白问题。
-- **播放页外挂字幕完整列表与索引修复**：修正流查找逻辑，改为按 `MediaStream.index` 精确匹配而非误用数组下标；将服务器挂载的全部外挂字幕直接展示在播放页字幕菜单中，支持点击按需加载并保留可读标题与语言标识。
-- **更充分利用 Emby 原生元数据**：补全 `CriticRating`（烂番茄新鲜度）与视频/音频技术字段（`VideoRange`、`VideoRangeType`、`ColorTransfer`、`Profile`）解析，直接渲染 `4K`、`Dolby Vision`、`HDR10`、`HEVC`、`Dolby Atmos`、`5.1/7.1` 等规格微章。
+- **补齐 WebP 图片解码**：在非 Linux 平台加入纯 Rust `image` 解码兜底，覆盖海报、背景剧照、ClearLogo、头像、进度条缩略图和底部音乐封面，不再因为 Emby 或反代 CDN 返回 WebP 而破图。
+- **播放页完整列出外挂字幕**：修正流查找逻辑，改为按 `MediaStream.index` 精确匹配而不是拿它当数组下标；服务器上的全部外挂字幕现在都会直接出现在播放页字幕菜单里，点哪条就实时加载哪条，标题和语言也能正常显示。
+- **把 Emby 已有元数据用足**：补上 `CriticRating`（烂番茄新鲜度）和音视频流字段（`VideoRange`、`VideoRangeType`、`ColorTransfer`、`Profile`）解析，直接生成 `4K`、`Dolby Vision`、`HDR10`、`HEVC`、`Dolby Atmos`、`5.1/7.1` 等规格微章，无需额外请求第三方接口。
 
-### 界面与交互重构
-- **首页全幅轮播与继续观看**：
-  - 将原有的斜切手风琴轮播重做为全幅单画面影院 Hero 轮播，按当前窗口高度动态撑满，让「继续观看」一行正好停在默认首屏最下方。
-  - 去掉轮播区冗长简介，居中放大展示 **Emby 官方 ClearLogo 艺术字**，支持每 5 秒平滑自动轮播（鼠标悬停暂停），并在刷新首页时自动换一批轮播剧目。
-  - 在轮播下方独立增设一行 16:9 横版「继续观看」进度条卡片。
-- **影视详情页**：
-  - 有高清剧照（Backdrop）的剧集和电影不再在左侧叠加突兀的小竖版海报，让整幅剧照与 ClearLogo 艺术字成为首屏主角。
-  - 取消原先占掉右侧 30% 宽度的分集侧边栏，改为横向滚动的 **16:9 分集卡片栏**，直接放在「视频/字幕规格栏」下方、「演员」栏上方（完整保留选季、搜集数、观看进度与快捷播放）。
-- **播放器界面**：
-  - 顶部栏保持清爽无框悬浮在柔和暗色渐变上，不再套多余玻璃框；左上角自动拉取并展示当前剧集/电影的 **Emby ClearLogo**（无 Logo 时自动回落文字标题）。
-  - 底部重做为居中悬浮的烟熏玻璃控制坞，显隐动画提速至 `260ms`，并统一了字幕、音轨、音量与弹幕弹窗的圆角玻璃视觉。
-- **深浅模式与细节打磨**：
-  - 严格克制毛玻璃的使用范围，深色与浅色模式随 Windows 系统自动切换。
-  - 修复未播放音乐时底部折叠音乐栏在页面最底端残留一条突兀白线的问题。
-  - 针对 `MiSans` 静态字重（正文默认 Medium 500）调校排版，未安装时自动回落系统无衬线字体。
+### 界面与交互调整
+- **首页**：把原来的斜切手风琴轮播换成了全幅单图影院轮播，按当前窗口高度自动算尺寸，让「继续观看」正好停在默认首屏最下面；去掉多余简介文字，居中放大 ClearLogo，每 5 秒平滑切换（鼠标放上去会暂停），刷新首页时自动换一批剧目；「继续观看」单独成一行 16:9 横版进度条卡片放在轮播下方。
+- **详情页**：有高清剧照的影视剧不再在左侧硬塞一张小竖版海报，把视觉焦点还给整幅剧照和 ClearLogo；取消占掉右侧三成宽度的分集侧边栏，改成横向滚动的 16:9 分集卡片栏，直接摆在视频/字幕选择栏下面、演员栏上面（选季、搜索、进度条和快捷播放都保留）。
+- **播放器**：去掉顶栏左右多余的玻璃框，让控件直接清爽地浮在柔和暗色渐变上，左上角自动拉取并展示剧集/电影的 ClearLogo；底部改为居中悬浮的烟熏玻璃控制坞，显隐动画提速到 `260ms`，字幕、音轨、音量和弹幕弹窗也统一收口成圆角玻璃浮层。
+- **深浅模式与细节**：毛玻璃只克制地用在悬浮控件上，深色与浅色模式随 Windows 系统自动切换；顺手修掉了不放音乐时页面最底端多出一条突兀白线的小 bug。
 
 ---
 
-## 可选字体配置（Windows 便携版）
+## 可选字体配置（Windows）
 
-出于字体授权合规考虑，本仓库**不包含**任何专有字体文件。Windows 便携版默认启用自带的 FreeType / Fontconfig（`etc/fonts/`），如果你希望获得与本地构建一致的字体效果：
+出于字体授权合规考虑，仓库源码和 Release 安装包里**不附带**专有字体文件。Windows 版默认启用自带的 FreeType / Fontconfig（`etc/fonts/`），如果你想换成和截图里一样的字体效果：
 
-1. 前往小米官方字体页面下载 **MiSans**（或任意你喜欢的静态多字重无衬线字体）。
-2. 将 `MiSans-Regular.ttf`、`MiSans-Medium.ttf`、`MiSans-Semibold.ttf`、`MiSans-Bold.ttf` 放进 `<程序目录>/share/fonts/`（建议不要放入 `Normal` 或 `Thin`，以免正文字重偏细）。
-3. 在 `<程序目录>/etc/fonts/local.conf` 中引入相对目录 `../../share/fonts` 并将 `MiSans` 设为 `sans-serif` 首选字体。
+1. 去小米官网下载 **MiSans**（或任意你喜欢的静态多字重无衬线字体）。
+2. 把 `MiSans-Regular.ttf`、`MiSans-Medium.ttf`、`MiSans-Semibold.ttf`、`MiSans-Bold.ttf` 放进 `<程序目录>/share/fonts/`（建议别放 `Normal` 和 `Thin`，避免正文显得太细）。
+3. 在 `<程序目录>/etc/fonts/local.conf` 里加上 `../../share/fonts` 目录，并把 `MiSans` 设为 `sans-serif` 首选字体即可。
 
-不配置字体也能正常运行，会自动回落至 `Microsoft YaHei UI` 或系统默认字体。
+不折腾字体也完全不影响使用，会自动回落到 `Microsoft YaHei UI` 或系统默认字体。
 
 ---
 
-## Windows 本地构建（MSYS2 UCRT64）
+## Windows 本地编译（MSYS2 UCRT64）
 
-构建流程与上游 [.github/workflows/build_windows.yml](./.github/workflows/build_windows.yml) 保持一致：
+编译步骤与上游 [.github/workflows/build_windows.yml](./.github/workflows/build_windows.yml) 基本一致：
 
-1. 在 MSYS2 `UCRT64` 环境中安装 GTK4、libadwaita、GStreamer、`blueprint-compiler`、`meson`、`ninja`、Rust（`x86_64-pc-windows-gnu`）以及最新版 `libmpv`。
+1. 在 MSYS2 `UCRT64` 中安装 GTK4、libadwaita、GStreamer、`blueprint-compiler`、`meson`、`ninja`、Rust（`x86_64-pc-windows-gnu`）与最新版 `libmpv`。
 2. 编译带 D3D12 与 DirectComposition 补丁的 `libgtk-4-1.dll`：
    ```bash
    bash windows/scripts/build-patched-gtk4.sh \
@@ -104,21 +111,21 @@
      windows/patches/gtk4-win32-dcomp-dxgi-perf.patch \
      windows/patches/gtk4-win32-d3d12-renderer.patch
    ```
-3. 编译 Release 可执行文件：
+3. 编译 Release 版本：
    ```bash
    cargo build --bin tsukimi --release
    ```
 
-Linux 发行版安装、`mpv.conf` 调优以及上游交流群请参考原项目 [tsukinaha/tsukimi](https://github.com/tsukinaha/tsukimi)。
+Linux 发行版安装、`mpv.conf` 配置以及上游交流群，请移步原项目 [tsukinaha/tsukimi](https://github.com/tsukinaha/tsukimi)。
 
 ---
 
 ## 说明与致谢
 
-- **AI 辅助声明**：本魔改版的代码修改、界面布局调整与 README 文字润色均借助 **Gemini Neon** 协作完成，并在 Windows 实机环境完成编译与测试验证。
-- **感谢上游**：本项目核心架构、GTK4/libadwaita 工程基础、Windows D3D12/DirectComposition 补丁以及 `mutsumi` mpv 集成均来自 [tsukinaha/tsukimi](https://github.com/tsukinaha/tsukimi) 及其贡献者。
-- **核心依赖**：[GTK4-RS](https://github.com/gtk-rs/gtk4-rs)、[libadwaita](https://gitlab.gnome.org/GNOME/libadwaita/)、[mpv](https://github.com/mpv-player/mpv)。
+- **AI 辅助说明**：本分支的代码修改、页面排版调整与 README 文字润色均借助 **Gemini Neon** 完成，并在 Windows 实机环境自行编译和验证。
+- **感谢上游**：项目核心架构、GTK4/libadwaita 实现、Windows D3D12/DirectComposition 补丁及 `mutsumi` 播放集成全部归功于 [tsukinaha/tsukimi](https://github.com/tsukinaha/tsukimi) 及其贡献者。
+- **主要依赖**：[GTK4-RS](https://github.com/gtk-rs/gtk4-rs)、[libadwaita](https://gitlab.gnome.org/GNOME/libadwaita/)、[mpv](https://github.com/mpv-player/mpv)。
 
 ## 开源协议
 
-本项目遵循原仓库的 **GNU General Public License v3.0（GPLv3）** 协议开源，详见 [LICENSE](./LICENSE)。
+继续沿用原仓库的 **GNU General Public License v3.0（GPLv3）** 协议，详见 [LICENSE](./LICENSE)。
