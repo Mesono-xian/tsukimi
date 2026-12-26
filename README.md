@@ -126,6 +126,10 @@ For Linux packages, `mpv.conf` tuning, and community links, please visit the ups
 - **Upstream**: All core engineering, GTK4/libadwaita architecture, Windows D3D12/DirectComposition patches, and `mutsumi` mpv integration belong to [tsukinaha/tsukimi](https://github.com/tsukinaha/tsukimi) and its contributors.
 - **Built with**: [GTK4-RS](https://github.com/gtk-rs/gtk4-rs), [libadwaita](https://gitlab.gnome.org/GNOME/libadwaita/), [mpv](https://github.com/mpv-player/mpv).
 
+## Disclaimer
+
+This application is a media player client only—it does not host, provide, or distribute any media content, and has no affiliation with any content providers. All film/TV stills, artwork, logos, and trademarks shown in the screenshots remain the property of their respective copyright holders and are used solely to illustrate the player interface.
+
 ## License
 
 Licensed under the **GNU General Public License v3.0 (GPLv3)** — see [LICENSE](./LICENSE).

@@ -126,6 +126,10 @@ Linux 发行版安装、`mpv.conf` 配置以及上游交流群，请移步原项
 - **感谢上游**：项目核心架构、GTK4/libadwaita 实现、Windows D3D12/DirectComposition 补丁及 `mutsumi` 播放集成全部归功于 [tsukinaha/tsukimi](https://github.com/tsukinaha/tsukimi) 及其贡献者。
 - **主要依赖**：[GTK4-RS](https://github.com/gtk-rs/gtk4-rs)、[libadwaita](https://gitlab.gnome.org/GNOME/libadwaita/)、[mpv](https://github.com/mpv-player/mpv)。
 
+## 免责声明
+
+本软件仅为第三方媒体播放器客户端，不存储、不提供也不分发任何影视或媒体资源，与任何内容提供方均无关联。页面截图中出现的影视剧照、海报、艺术字 Logo 及相关商标版权均归各自权利人所有，仅用于展示播放器界面效果。
+
 ## 开源协议
 
 继续沿用原仓库的 **GNU General Public License v3.0（GPLv3）** 协议，详见 [LICENSE](./LICENSE)。
