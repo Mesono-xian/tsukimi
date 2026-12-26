@@ -19,6 +19,34 @@
 
 ---
 
+## Screenshots
+
+<p align="center">
+  <img src="./docs/preview-home.jpg" alt="Home Hero Carousel" width="100%" />
+  <br />
+  <sub>Home — full-bleed hero carousel with centered Emby ClearLogo</sub>
+</p>
+
+<p align="center">
+  <img src="./docs/preview-detail.jpg" alt="Series Detail Page" width="100%" />
+  <br />
+  <sub>Detail page — unobstructed backdrop, ClearLogo, ratings, technical specs, and horizontal 16:9 episode strip</sub>
+</p>
+
+<p align="center">
+  <img src="./docs/preview-player.jpg" alt="Player OSD" width="100%" />
+  <br />
+  <sub>Player OSD — borderless top bar with ClearLogo and floating smoked-glass bottom dock</sub>
+</p>
+
+<p align="center">
+  <img src="./docs/preview-playback.jpg" alt="Fullscreen Playback" width="100%" />
+  <br />
+  <sub>Fullscreen playback — mpv gpu-next rendering with external subtitle support</sub>
+</p>
+
+---
+
 ## Why this fork exists
 
 [Tsukimi](https://github.com/tsukinaha/tsukimi) brings `libmpv` (`gpu-next` + DirectComposition) to Jellyfin and Emby with noticeably better dark-scene shadow detail and HDR tone mapping than many mainstream players on Windows. After upstream brought back Windows support, a few rough edges still got in the way of everyday Emby viewing—most notably broken WebP posters, missing external subtitles in the player menu, and a few crowded layouts.

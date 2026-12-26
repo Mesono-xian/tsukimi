@@ -19,6 +19,34 @@
 
 ---
 
+## 实机截图
+
+<p align="center">
+  <img src="./docs/preview-home.jpg" alt="首页轮播" width="100%" />
+  <br />
+  <sub>首页 — 全幅剧照轮播与居中放大的 Emby ClearLogo 艺术字</sub>
+</p>
+
+<p align="center">
+  <img src="./docs/preview-detail.jpg" alt="剧集详情页" width="100%" />
+  <br />
+  <sub>详情页 — 全宽剧照、官方 ClearLogo、评分与规格微章，以及横向 16:9 分集卡片栏</sub>
+</p>
+
+<p align="center">
+  <img src="./docs/preview-player.jpg" alt="播放器控制层" width="100%" />
+  <br />
+  <sub>播放器界面 — 清爽无框顶栏（自动展示 ClearLogo）与居中悬浮烟熏玻璃控制坞</sub>
+</p>
+
+<p align="center">
+  <img src="./docs/preview-playback.jpg" alt="全屏观影效果" width="100%" />
+  <br />
+  <sub>全屏播放 — 原生 mpv gpu-next 渲染与外挂字幕呈现</sub>
+</p>
+
+---
+
 ## 为什么会有这个魔改版
 
 原版 [Tsukimi](https://github.com/tsukinaha/tsukimi) 底层使用 `libmpv`（`gpu-next` + DirectComposition），在 Windows 上看夜景和 HDR 片源时的暗部细节与色调映射非常出色。但在上游刚恢复 Windows 支持后，配合 Emby 日常使用还存在几个比较影响体验的小毛病，例如 WebP 海报整页破图、播放页看不到全部外挂字幕、以及部分页面信息排布不够舒展。
