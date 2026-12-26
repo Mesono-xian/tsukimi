@@ -65,7 +65,7 @@
                                 <child>
                                   <object class="GtkBox" id="hero_header_row">
                                     <property name="orientation">horizontal</property>
-                                    <property name="spacing">22</property>
+                                    <property name="spacing">28</property>
                                     <property name="hexpand">True</property>
                                     <child>
                                       <object class="HoverScale">
@@ -74,13 +74,13 @@
                                         <property name="max-scale">1.03</property>
                                         <child>
                                           <object class="FixedBin" id="poster_frame">
-                                            <property name="fixed-width">190</property>
-                                            <property name="fixed-height">285</property>
+                                            <property name="fixed-width">210</property>
+                                            <property name="fixed-height">315</property>
                                             <property name="hexpand">False</property>
                                             <property name="vexpand">False</property>
                                             <property name="child">
                                               <object class="HeroTarget" id="poster_target">
-                                                <property name="corner-radius">12</property>
+                                                <property name="corner-radius">14</property>
                                                 <property name="hexpand">True</property>
                                                 <property name="vexpand">True</property>
                                                 <property name="child">
@@ -116,6 +116,7 @@
                                                 <property name="wrap">True</property>
                                                 <style>
                                                   <class name="title-1"/>
+                                                  <class name="item-hero-title"/>
                                                 </style>
                                               </object>
                                             </child>

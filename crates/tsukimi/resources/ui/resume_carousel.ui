@@ -44,8 +44,8 @@
                     <property name="max-scale">1.04</property>
                     <child>
                       <object class="FixedBin" id="poster_frame">
-                        <property name="fixed-width">136</property>
-                        <property name="fixed-height">204</property>
+                        <property name="fixed-width">144</property>
+                        <property name="fixed-height">216</property>
                         <property name="hexpand">False</property>
                         <property name="vexpand">False</property>
                         <style>
@@ -111,6 +111,47 @@
                                 </style>
                               </object>
                             </child>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkBox" id="critic_box">
+                            <property name="orientation">horizontal</property>
+                            <property name="spacing">4</property>
+                            <property name="valign">center</property>
+                            <property name="visible">False</property>
+                            <style>
+                              <class name="resume-carousel-chip"/>
+                              <class name="critic"/>
+                            </style>
+                            <child>
+                              <object class="GtkLabel">
+                                <property name="label">RT</property>
+                                <property name="valign">center</property>
+                                <style>
+                                  <class name="caption-heading"/>
+                                  <class name="resume-carousel-critic-tag"/>
+                                </style>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkLabel" id="critic_label">
+                                <property name="valign">center</property>
+                                <style>
+                                  <class name="caption-heading"/>
+                                  <class name="numeric"/>
+                                </style>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkLabel" id="official_label">
+                            <property name="valign">center</property>
+                            <property name="visible">False</property>
+                            <style>
+                              <class name="resume-carousel-chip"/>
+                              <class name="caption-heading"/>
+                            </style>
                           </object>
                         </child>
                         <child>

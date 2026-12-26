@@ -15,24 +15,36 @@ use gtk::{
 };
 
 use super::playback_selectors::ItemPlaybackSelectors;
-use crate::ui::{
-    provider::tu_item::TuItem,
-    widgets::{
-        faded_backdrop::FadedBackdrop,
-        fixed_bin::FixedBin,
-        picture_loader::PictureLoader,
-        tu_item::{
-            CardOptions,
-            select_picture_source,
+use crate::{
+    client::{
+        picture_source::PictureSource,
+        structs::MediaSource,
+    },
+    ui::{
+        provider::tu_item::TuItem,
+        widgets::{
+            faded_backdrop::FadedBackdrop,
+            fixed_bin::FixedBin,
+            image_paintable,
+            logo as logo_widget,
+            picture_loader::PictureLoader,
+            tu_item::{
+                CardOptions,
+                select_picture_source,
+            },
         },
     },
 };
+
+const HERO_LOGO_MAX_WIDTH: f32 = 420.0;
+const HERO_LOGO_MAX_HEIGHT: f32 = 104.0;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum HeroInfoSlot {
     Tagline,
     EpisodeLine,
     MetaRow,
+    SpecRow,
     Overview,
 }
 
@@ -62,7 +74,7 @@ pub struct ItemHero {
     poster_bin: adw::Bin,
 
     backdrop: RefCell<Option<BackdropParts>>,
-    logo: RefCell<Option<adw::Clamp>>,
+    logo: RefCell<Option<FixedBin>>,
     spinner: RefCell<Option<adw::Spinner>>,
     info_slots: RefCell<BTreeMap<HeroInfoSlot, gtk::Widget>>,
     play_button: RefCell<Option<PlayButtonParts>>,
@@ -141,7 +153,11 @@ impl ItemHero {
             }
         });
 
-        parts.picture.set_file(Some(file));
+        if let Ok(texture) = image_paintable::decode_texture_from_file(file) {
+            parts.picture.set_paintable(Some(&texture));
+        } else {
+            parts.picture.set_file(Some(file));
+        }
         parts.revealer.set_reveal_child(true);
     }
 
@@ -151,35 +167,61 @@ impl ItemHero {
         }
     }
 
-    pub fn set_logo(&self, logo_widget: Option<gtk::Widget>) {
-        let mut slot = self.logo.borrow_mut();
-        if let Some(old) = slot.take() {
-            self.hero_overlay.remove_overlay(&old);
+    fn set_title_text_visible(&self, visible: bool) {
+        if let Some(label) = self
+            .title_row
+            .first_child()
+            .and_then(|child| child.downcast::<gtk::Label>().ok())
+        {
+            label.set_visible(visible);
         }
+    }
 
-        let Some(logo_widget) = logo_widget else {
+    pub async fn set_logo_from_source(&self, source: Option<PictureSource>) {
+        if let Some(old) = self.logo.borrow_mut().take() {
+            self.hero_info_box.remove(&old);
+        }
+        self.set_title_text_visible(true);
+
+        let Some(source) = source else {
             return;
         };
 
-        let bin = adw::Bin::builder()
-            .height_request(120)
-            .child(&logo_widget)
-            .build();
-        bin.add_css_class("logo");
+        let logo_frame = glib::Object::new::<FixedBin>();
+        logo_frame.set_halign(gtk::Align::Start);
+        logo_frame.set_valign(gtk::Align::End);
+        logo_frame.set_hexpand(false);
+        logo_frame.set_vexpand(false);
+        logo_frame.set_visible(false);
+        logo_frame.add_css_class("item-hero-logo");
 
-        let clamp = adw::Clamp::builder()
-            .maximum_size(360)
-            .tightening_threshold(360)
-            .halign(gtk::Align::Start)
-            .valign(gtk::Align::Start)
-            .margin_start(30)
-            .margin_top(56)
-            .can_target(false)
-            .child(&bin)
-            .build();
+        let title_row = self.title_row.clone();
+        let frame_weak = logo_frame.downgrade();
+        let revealer = logo_widget::set_logo_with_loaded(source, move |(iw, ih)| {
+            let Some(frame) = frame_weak.upgrade() else {
+                return;
+            };
+            let iw = iw.max(1) as f32;
+            let ih = ih.max(1) as f32;
+            let scale = (HERO_LOGO_MAX_WIDTH / iw)
+                .min(HERO_LOGO_MAX_HEIGHT / ih)
+                .min(1.0);
+            let w = (iw * scale).round().max(1.0) as i32;
+            let h = (ih * scale).round().max(1.0) as i32;
+            frame.set_fixed_size(w, h);
+            frame.set_visible(true);
+            if let Some(label) = title_row
+                .first_child()
+                .and_then(|child| child.downcast::<gtk::Label>().ok())
+            {
+                label.set_visible(false);
+            }
+        })
+        .await;
 
-        self.hero_overlay.add_overlay(&clamp);
-        *slot = Some(clamp);
+        logo_frame.set_child(Some(revealer.upcast_ref::<gtk::Widget>()));
+        self.hero_info_box.prepend(&logo_frame);
+        *self.logo.borrow_mut() = Some(logo_frame);
     }
 
     pub fn set_loading(&self, loading: bool) {
@@ -269,12 +311,19 @@ impl ItemHero {
     }
 
     pub fn set_meta(
-        &self, community_rating: Option<f32>, official_rating: Option<&str>, summary: &str,
+        &self, community_rating: Option<f32>, critic_rating: Option<f32>,
+        official_rating: Option<&str>, summary: &str,
     ) {
+        let community_rating = community_rating.filter(|r| *r > 0.0);
+        let critic_rating = critic_rating.filter(|r| *r > 0.0);
         let official_rating = official_rating.map(str::trim).filter(|s| !s.is_empty());
         let summary = summary.trim();
 
-        if community_rating.is_none() && official_rating.is_none() && summary.is_empty() {
+        if community_rating.is_none()
+            && critic_rating.is_none()
+            && official_rating.is_none()
+            && summary.is_empty()
+        {
             self.remove_info_slot(HeroInfoSlot::MetaRow);
             return;
         }
@@ -282,21 +331,46 @@ impl ItemHero {
         let row = gtk::Box::builder()
             .orientation(gtk::Orientation::Horizontal)
             .halign(gtk::Align::Start)
-            .spacing(10)
+            .valign(gtk::Align::Center)
+            .spacing(8)
             .build();
 
         if let Some(rating) = community_rating {
             let rating_box = gtk::Box::builder()
                 .orientation(gtk::Orientation::Horizontal)
+                .valign(gtk::Align::Center)
                 .spacing(4)
                 .build();
+            rating_box.add_css_class("item-score-chip");
+            rating_box.add_css_class("community");
             let star = gtk::Image::from_icon_name("starred-symbolic");
+            star.set_pixel_size(12);
+            star.add_css_class("item-score-star");
             let crating = gtk::Label::new(Some(&format!("{rating:.1}")));
-            crating.add_css_class("heading");
+            crating.add_css_class("caption-heading");
             crating.add_css_class("numeric");
             rating_box.append(&star);
             rating_box.append(&crating);
             row.append(&rating_box);
+        }
+
+        if let Some(critic) = critic_rating {
+            let critic_box = gtk::Box::builder()
+                .orientation(gtk::Orientation::Horizontal)
+                .valign(gtk::Align::Center)
+                .spacing(4)
+                .build();
+            critic_box.add_css_class("item-score-chip");
+            critic_box.add_css_class("critic");
+            let tag = gtk::Label::new(Some("RT"));
+            tag.add_css_class("caption-heading");
+            tag.add_css_class("item-critic-tag");
+            let value = gtk::Label::new(Some(&format!("{}%", critic.round() as u32)));
+            value.add_css_class("caption-heading");
+            value.add_css_class("numeric");
+            critic_box.append(&tag);
+            critic_box.append(&value);
+            row.append(&critic_box);
         }
 
         if let Some(orating_text) = official_rating {
@@ -310,15 +384,151 @@ impl ItemHero {
             let line2 = gtk::Label::builder()
                 .label(summary)
                 .halign(gtk::Align::Start)
+                .valign(gtk::Align::Center)
                 .xalign(0.0)
                 .ellipsize(gtk::pango::EllipsizeMode::End)
                 .build();
             line2.add_css_class("dimmed");
             line2.add_css_class("numeric");
+            line2.add_css_class("item-meta-summary");
             row.append(&line2);
         }
 
         self.insert_info_slot(HeroInfoSlot::MetaRow, row.upcast());
+    }
+
+    pub fn set_media_specs(&self, media_sources: &[MediaSource]) {
+        let Some(source) = media_sources.first() else {
+            self.remove_info_slot(HeroInfoSlot::SpecRow);
+            return;
+        };
+
+        let mut badges: Vec<String> = Vec::new();
+
+        if let Some(video) = source
+            .media_streams
+            .iter()
+            .find(|s| s.stream_type == "Video")
+        {
+            let width = video.width.unwrap_or(0);
+            let height = video.height.unwrap_or(0);
+            if width >= 3800 || height >= 2000 {
+                badges.push("4K".to_owned());
+            } else if width >= 2500 || height >= 1400 {
+                badges.push("1440p".to_owned());
+            } else if width >= 1800 || height >= 1000 {
+                badges.push("1080p".to_owned());
+            } else if width >= 1200 || height >= 700 {
+                badges.push("720p".to_owned());
+            }
+
+            let range_type = video
+                .video_range_type
+                .as_deref()
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            let range = video
+                .video_range
+                .as_deref()
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            let display = video
+                .display_title
+                .as_deref()
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            let transfer = video
+                .color_transfer
+                .as_deref()
+                .unwrap_or("")
+                .to_ascii_lowercase();
+
+            if range_type.contains("dovi") || display.contains("dolby vision") {
+                badges.push("Dolby Vision".to_owned());
+            } else if range_type.contains("hdr10plus") || display.contains("hdr10+") {
+                badges.push("HDR10+".to_owned());
+            } else if range_type.contains("hdr10")
+                || display.contains("hdr10")
+                || transfer == "smpte2084"
+            {
+                badges.push("HDR10".to_owned());
+            } else if range_type.contains("hlg") || transfer == "arib-std-b67" {
+                badges.push("HLG".to_owned());
+            } else if range == "hdr" || display.contains("hdr") {
+                badges.push("HDR".to_owned());
+            }
+
+            if let Some(codec) = video.codec.as_deref() {
+                let codec_label = match codec.to_ascii_lowercase().as_str() {
+                    "hevc" | "h265" => Some("HEVC"),
+                    "av1" => Some("AV1"),
+                    "h264" | "avc" => Some("H.264"),
+                    "vp9" => Some("VP9"),
+                    _ => None,
+                };
+                if let Some(label) = codec_label {
+                    badges.push(label.to_owned());
+                }
+            }
+        }
+
+        if let Some(audio) = source
+            .media_streams
+            .iter()
+            .find(|s| s.stream_type == "Audio")
+        {
+            let display = audio
+                .display_title
+                .as_deref()
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            let profile = audio
+                .profile
+                .as_deref()
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            let codec = audio.codec.as_deref().unwrap_or("").to_ascii_lowercase();
+
+            if display.contains("atmos") || profile.contains("atmos") {
+                badges.push("Dolby Atmos".to_owned());
+            } else if codec == "truehd" {
+                badges.push("TrueHD".to_owned());
+            } else if display.contains("dts-hd") || profile.contains("dts-hd") {
+                badges.push("DTS-HD".to_owned());
+            } else if codec == "flac" {
+                badges.push("FLAC".to_owned());
+            } else if codec == "eac3" {
+                badges.push("DD+".to_owned());
+            } else if codec == "ac3" {
+                badges.push("DD".to_owned());
+            }
+
+            if let Some(channels) = audio.channels {
+                match channels {
+                    8.. => badges.push("7.1".to_owned()),
+                    6 => badges.push("5.1".to_owned()),
+                    _ => {}
+                }
+            }
+        }
+
+        if badges.is_empty() {
+            self.remove_info_slot(HeroInfoSlot::SpecRow);
+            return;
+        }
+
+        let row = gtk::Box::builder()
+            .orientation(gtk::Orientation::Horizontal)
+            .halign(gtk::Align::Start)
+            .spacing(6)
+            .build();
+        for badge_text in badges {
+            let label = gtk::Label::new(Some(&badge_text));
+            label.add_css_class("item-spec-badge");
+            label.add_css_class("numeric");
+            row.append(&label);
+        }
+        self.insert_info_slot(HeroInfoSlot::SpecRow, row.upcast());
     }
 
     pub fn set_overview(&self, text: Option<&str>, max_lines: i32) {

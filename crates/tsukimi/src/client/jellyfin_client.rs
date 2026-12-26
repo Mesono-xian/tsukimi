@@ -560,7 +560,7 @@ impl JellyfinClient {
             ("Recursive", "true"),
             (
                 "Fields",
-                "Overview,BasicSyncInfo,CanDelete,PrimaryImageAspectRatio,ProductionYear,CommunityRating",
+                "Overview,Taglines,BasicSyncInfo,CanDelete,PrimaryImageAspectRatio,ProductionYear,CommunityRating,CriticRating,OfficialRating",
             ),
             ("EnableImageTypes", "Primary,Backdrop,Thumb,Banner,Logo"),
             ("ImageTypeLimit", "1"),
@@ -1091,11 +1091,11 @@ impl JellyfinClient {
             ("Limit", "16"),
             (
                 "Fields",
-                "BasicSyncInfo,CanDelete,PrimaryImageAspectRatio,ProductionYear,CommunityRating",
+                "Overview,Taglines,BasicSyncInfo,CanDelete,PrimaryImageAspectRatio,ProductionYear,CommunityRating,CriticRating,OfficialRating",
             ),
             ("ParentId", id),
             ("ImageTypeLimit", "1"),
-            ("EnableImageTypes", "Primary,Backdrop,Thumb,Banner"),
+            ("EnableImageTypes", "Primary,Backdrop,Thumb,Banner,Logo"),
         ];
         self.request(&path, &params).await
     }

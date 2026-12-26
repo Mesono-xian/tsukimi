@@ -51,8 +51,8 @@ use crate::{
     utils::spawn,
 };
 
-const MAX_LOGO_WIDTH: f32 = 300.0;
-const MAX_LOGO_HEIGHT: f32 = 88.0;
+const MAX_LOGO_WIDTH: f32 = 340.0;
+const MAX_LOGO_HEIGHT: f32 = 96.0;
 
 static HUD_IMAGE_SEMAPHORE: LazyLock<tokio::sync::Semaphore> =
     LazyLock::new(|| tokio::sync::Semaphore::new(4));
@@ -85,6 +85,12 @@ mod imp {
         pub rating_box: TemplateChild<gtk::Box>,
         #[template_child]
         pub rating_label: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub critic_box: TemplateChild<gtk::Box>,
+        #[template_child]
+        pub critic_label: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub official_label: TemplateChild<gtk::Label>,
         #[template_child]
         pub meta_label: TemplateChild<gtk::Label>,
         #[template_child]
@@ -491,6 +497,28 @@ impl ResumeCarousel {
             imp.rating_box.set_visible(false);
         }
 
+        let critic = item
+            .critic_rating()
+            .map(|r| r.trim().to_string())
+            .filter(|r| !r.is_empty());
+        if let Some(critic) = critic {
+            imp.critic_label.set_label(&critic);
+            imp.critic_box.set_visible(true);
+        } else {
+            imp.critic_box.set_visible(false);
+        }
+
+        let official = item
+            .official_rating()
+            .map(|r| r.trim().to_string())
+            .filter(|r| !r.is_empty());
+        if let Some(official) = official {
+            imp.official_label.set_label(&official);
+            imp.official_label.set_visible(true);
+        } else {
+            imp.official_label.set_visible(false);
+        }
+
         let meta = if pos_secs > 0 && run_secs > pos_secs {
             let rem = (run_secs - pos_secs) as i64;
             format!("{} {}", format_duration(rem), gettext("left"))
@@ -500,13 +528,19 @@ impl ResumeCarousel {
             format!("{}%", (progress * 100.0).round() as i32)
         } else if run_secs > 0 {
             format_duration(run_secs as i64)
+        } else if item.production_year() > 0 {
+            item.production_year().to_string()
         } else {
             String::new()
         };
         imp.meta_label.set_label(&meta);
         imp.meta_label.set_visible(!meta.is_empty());
-        imp.eyebrow_box
-            .set_visible(imp.rating_box.is_visible() || imp.meta_label.is_visible());
+        imp.eyebrow_box.set_visible(
+            imp.rating_box.is_visible()
+                || imp.critic_box.is_visible()
+                || imp.official_label.is_visible()
+                || imp.meta_label.is_visible(),
+        );
 
         let overview = item
             .overview()

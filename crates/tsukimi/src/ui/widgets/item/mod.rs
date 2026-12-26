@@ -770,6 +770,7 @@ impl ItemPage {
         hero.set_play_sensitive(true);
         hero.set_loading(false);
 
+        hero.set_media_specs(&playback.media_sources);
         self.imp()
             .sections
             .set_media_info(playback.media_sources, None);
@@ -1054,12 +1055,12 @@ impl ItemPage {
             if duration > 0 {
                 summary.push_str(&format_duration(duration as i64));
             }
-            hero.set_meta(None, None, summary.trim());
+            hero.set_meta(None, None, None, summary.trim());
         } else {
             let duration = item.run_time_ticks();
             if duration > 0 {
                 let label = run_time_ticks_to_label(duration);
-                hero.set_meta(None, None, &label);
+                hero.set_meta(None, None, None, &label);
             }
         }
     }
@@ -1391,12 +1392,9 @@ impl ItemPage {
     }
 
     pub async fn set_logo(&self, item: &SimpleListItem) {
-        if let Some(logo_source) = select_logo_picture_source(item) {
-            let logo = super::logo::set_logo(logo_source).await;
-            self.hero().set_logo(Some(logo.upcast()));
-        } else {
-            self.hero().set_logo(None);
-        }
+        self.hero()
+            .set_logo_from_source(select_logo_picture_source(item))
+            .await;
         self.schedule_hero_top_margin_sync();
     }
 
@@ -1454,7 +1452,7 @@ impl ItemPage {
             let current_poster_bottom = (bounds.y() + bounds.height()).round() as i32;
             (current_margin + (target_bottom - current_poster_bottom)).max(56)
         } else {
-            let poster_h = if self.is_square_poster() { 220 } else { 285 };
+            let poster_h = if self.is_square_poster() { 220 } else { 315 };
             let row_h = imp.hero_header_row.height().max(poster_h);
             (target_bottom - row_h).max(56)
         };
@@ -1548,6 +1546,7 @@ impl ItemPage {
             }
             hero.set_meta(
                 item.community_rating,
+                item.critic_rating,
                 item.official_rating.as_deref(),
                 summary.trim(),
             );
@@ -1600,6 +1599,7 @@ impl ItemPage {
         if !mode.has_video_selectors()
             && let Some(media_sources) = item.media_sources
         {
+            hero.set_media_specs(&media_sources);
             sections.set_media_info(media_sources, item.date_created);
         }
         if let Some(ref user_data) = item.user_data {

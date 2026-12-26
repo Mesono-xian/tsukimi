@@ -187,6 +187,10 @@ pub mod imp {
         #[property(get, set, nullable)]
         rating: RefCell<Option<String>>,
         #[property(get, set, nullable)]
+        critic_rating: RefCell<Option<String>>,
+        #[property(get, set, nullable)]
+        official_rating: RefCell<Option<String>>,
+        #[property(get, set, nullable)]
         primary_image_item_id: RefCell<Option<String>>,
         #[property(get, set, nullable)]
         primary_image_tag: RefCell<Option<String>>,
@@ -315,6 +319,16 @@ impl From<SimpleListItem> for TuItem {
         tu_item.set_series_thumb_image_tag(item.series_thumb_image_tag);
         tu_item.imp().child_count.replace(item.child_count);
         tu_item.set_rating(item.community_rating.map(|rating| format!("{rating:.1}")));
+        tu_item.set_critic_rating(
+            item.critic_rating
+                .filter(|rating| *rating > 0.0)
+                .map(|rating| format!("{}%", rating.round() as u32)),
+        );
+        tu_item.set_official_rating(
+            item.official_rating
+                .map(|rating| rating.trim().to_owned())
+                .filter(|rating| !rating.is_empty()),
+        );
         tu_item.set_collection_type(item.collection_type);
 
         if let Some(current_program) = item.current_program {

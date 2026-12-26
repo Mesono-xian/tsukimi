@@ -122,6 +122,8 @@ mod imp {
         pub next_up_date_cutoff: RefCell<String>,
         pub last_merge_resume_and_next_up: Cell<Option<bool>>,
         pub sync_views_generation: Cell<u64>,
+        pub resume_items: RefCell<Vec<SimpleListItem>>,
+        pub latest_hero_pool: RefCell<Vec<SimpleListItem>>,
     }
 
     #[glib::object_subclass]
@@ -309,7 +311,6 @@ impl HomePage {
     }
 
     pub async fn setup_history(&self, enable_cache: bool, force_cache_emit: bool) {
-        let carousel = self.imp().hishortu.get();
         let merged = self.is_merged_resume_next_up();
 
         let cache_policy = if enable_cache {
@@ -341,7 +342,8 @@ impl HomePage {
         while let Some(event) = events.recv().await {
             match event {
                 CacheEvent::Data { data, .. } => {
-                    carousel.set_items(data.items);
+                    self.imp().resume_items.replace(data.items);
+                    self.sync_hero_carousel();
                 }
                 CacheEvent::Error(e) => {
                     self.toast(e.to_user_facing());
@@ -349,6 +351,27 @@ impl HomePage {
                 }
             }
         }
+    }
+
+    fn sync_hero_carousel(&self) {
+        let imp = self.imp();
+        let mut combined = imp.resume_items.borrow().clone();
+        const MIN_HERO_SLIDES: usize = 3;
+        const MAX_SUPPLEMENTED_SLIDES: usize = 6;
+
+        if combined.len() < MIN_HERO_SLIDES {
+            let mut seen: HashSet<String> = combined.iter().map(|it| it.id.clone()).collect();
+            for item in imp.latest_hero_pool.borrow().iter() {
+                if combined.len() >= MAX_SUPPLEMENTED_SLIDES {
+                    break;
+                }
+                if seen.insert(item.id.clone()) {
+                    combined.push(item.clone());
+                }
+            }
+        }
+
+        imp.hishortu.set_items(combined);
     }
 
     pub async fn setup_next_up(&self, enable_cache: bool, force_cache_emit: bool) {
@@ -671,6 +694,7 @@ impl HomePage {
 
         let view_id = view.id.clone();
         let collection_type = view.collection_type.clone();
+        let fetch_collection_type = collection_type.clone();
 
         let hortu = hortu.unwrap_or_else(|| self.setup_hortu(view));
 
@@ -682,7 +706,7 @@ impl HomePage {
                 CachePolicy::RefreshIfChanged
             },
             async move {
-                if collection_type.as_deref() == Some(LIVE_TV) {
+                if fetch_collection_type.as_deref() == Some(LIVE_TV) {
                     JELLYFIN_CLIENT.get_channels().await.map(|x| x.items)
                 } else {
                     JELLYFIN_CLIENT.get_latest(&view_id).await
@@ -694,6 +718,28 @@ impl HomePage {
         while let Some(event) = events.recv().await {
             match event {
                 CacheEvent::Data { data, .. } => {
+                    if matches!(collection_type.as_deref(), Some(MOVIES | TV_SHOWS)) {
+                        let mut pool = self.imp().latest_hero_pool.borrow_mut();
+                        for candidate in &data {
+                            let has_backdrop = candidate
+                                .backdrop_image_tags
+                                .as_ref()
+                                .is_some_and(|tags| !tags.is_empty())
+                                || candidate
+                                    .parent_backdrop_image_tags
+                                    .as_ref()
+                                    .is_some_and(|tags| !tags.is_empty());
+                            if has_backdrop
+                                && !pool.iter().any(|existing| existing.id == candidate.id)
+                            {
+                                pool.push(candidate.clone());
+                            }
+                        }
+                        drop(pool);
+                        if self.imp().resume_items.borrow().len() < 3 {
+                            self.sync_hero_carousel();
+                        }
+                    }
                     hortu.set_items(data);
                     // Once this shelf expands (or stays empty), check if the next pending shelf is now in view.
                     glib::idle_add_local_once(glib::clone!(

@@ -93,7 +93,13 @@ impl ImageDropRow {
         {
             self.imp().stack.set_visible_child_name("image-page");
             self.imp().image_file.set(Some(&file));
-            self.imp().image.set_file(Some(&file));
+            if let Ok(texture) =
+                crate::ui::widgets::image_paintable::decode_texture_from_file(&file)
+            {
+                self.imp().image.set_paintable(Some(&texture));
+            } else {
+                self.imp().image.set_file(Some(&file));
+            }
         }
     }
 
@@ -103,7 +109,13 @@ impl ImageDropRow {
             Some(file) => {
                 self.imp().stack.set_visible_child_name("image-page");
                 self.imp().image_file.set(Some(&file));
-                self.imp().image.set_file(Some(&file));
+                if let Ok(texture) =
+                    crate::ui::widgets::image_paintable::decode_texture_from_file(&file)
+                {
+                    self.imp().image.set_paintable(Some(&texture));
+                } else {
+                    self.imp().image.set_file(Some(&file));
+                }
                 true
             }
             _ => {

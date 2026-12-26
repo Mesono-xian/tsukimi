@@ -51,6 +51,14 @@ pub struct MediaStream {
     pub pixel_format: Option<String>,
     #[serde(rename = "ColorSpace")]
     pub color_space: Option<String>,
+    #[serde(rename = "ColorTransfer")]
+    pub color_transfer: Option<String>,
+    #[serde(rename = "VideoRange")]
+    pub video_range: Option<String>,
+    #[serde(rename = "VideoRangeType")]
+    pub video_range_type: Option<String>,
+    #[serde(rename = "Profile")]
+    pub profile: Option<String>,
     #[serde(rename = "SampleRate")]
     pub sample_rate: Option<u64>,
     #[serde(rename = "Channels")]
@@ -405,6 +413,8 @@ pub struct SimpleListItem {
     pub primary_image_aspect_ratio: Option<f64>,
     #[serde(rename = "CommunityRating")]
     pub community_rating: Option<f32>,
+    #[serde(rename = "CriticRating")]
+    pub critic_rating: Option<f32>,
     #[serde(rename = "CollectionType")]
     pub collection_type: Option<String>,
     #[serde(rename = "Overview")]

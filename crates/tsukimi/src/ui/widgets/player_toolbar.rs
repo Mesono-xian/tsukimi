@@ -1,6 +1,5 @@
 use gst::ClockTime;
 use gtk::{
-    gio,
     glib,
     prelude::*,
     subclass::prelude::*,
@@ -193,10 +192,13 @@ impl PlayerToolbarBox {
             async move {
                 if let Some(source) = core_song.image_source()
                     && let Ok(file) = resolve_picture_file(source).await
+                    && let Ok(texture) =
+                        crate::ui::widgets::image_paintable::decode_texture_from_file(&file)
                 {
-                    imp.cover_image.set_file(Some(&file));
+                    imp.cover_image.set_paintable(Some(&texture));
                 } else {
-                    imp.cover_image.set_file(None::<&gio::File>);
+                    imp.cover_image
+                        .set_paintable(None::<&gtk::gdk::Paintable>);
                 }
             }
         ));
