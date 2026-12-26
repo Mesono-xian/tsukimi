@@ -78,7 +78,10 @@ mod imp {
             Cell,
             RefCell,
         },
-        collections::HashMap,
+        collections::{
+            HashMap,
+            HashSet,
+        },
     };
 
     use glib::subclass::InitializingObject;
@@ -126,6 +129,8 @@ mod imp {
         pub sync_views_generation: Cell<u64>,
         pub resume_items: RefCell<Vec<SimpleListItem>>,
         pub latest_hero_pool: RefCell<Vec<SimpleListItem>>,
+        pub hero_last_batch_ids: RefCell<HashSet<String>>,
+        pub hero_rotation_pending: Cell<bool>,
     }
 
     #[glib::object_subclass]
@@ -298,6 +303,10 @@ impl HomePage {
 
     pub async fn setup(&self, enable_cache: bool) {
         reveal_spinner!(self, true);
+        if !enable_cache {
+            self.imp().hero_rotation_pending.set(true);
+            self.sync_hero_carousel(true);
+        }
         let merge_resume_and_next_up = SETTINGS.merge_resume_and_next_up();
         let merge_resume_and_next_up_changed = self
             .imp()
@@ -346,7 +355,8 @@ impl HomePage {
                 CacheEvent::Data { data, .. } => {
                     self.imp().resumehortu.set_items(data.items.clone());
                     self.imp().resume_items.replace(data.items);
-                    self.sync_hero_carousel();
+                    let rotate = self.imp().hero_rotation_pending.replace(false);
+                    self.sync_hero_carousel(rotate);
                     self.sync_hero_height();
                     glib::idle_add_local_once(glib::clone!(
                         #[weak(rename_to = obj)]
@@ -364,32 +374,53 @@ impl HomePage {
         }
     }
 
-    fn sync_hero_carousel(&self) {
+    fn sync_hero_carousel(&self, force_rotate: bool) {
+        use rand::seq::SliceRandom;
+
         let imp = self.imp();
         const MAX_HERO_ITEMS: usize = 6;
-        let mut combined: Vec<SimpleListItem> = Vec::with_capacity(MAX_HERO_ITEMS);
-        let mut seen: HashSet<String> = HashSet::new();
 
-        // Showcase rich-backdrop featured Movies/Series first (Rex / Apple TV+ feel),
-        // then fill remaining slots with Continue Watching items.
+        let mut candidates: Vec<SimpleListItem> = Vec::new();
+        let mut seen: HashSet<String> = HashSet::new();
         for item in imp.latest_hero_pool.borrow().iter() {
-            if combined.len() >= MAX_HERO_ITEMS {
-                break;
-            }
             if seen.insert(item.id.clone()) {
-                combined.push(item.clone());
+                candidates.push(item.clone());
             }
         }
         for item in imp.resume_items.borrow().iter() {
-            if combined.len() >= MAX_HERO_ITEMS {
-                break;
-            }
             if seen.insert(item.id.clone()) {
-                combined.push(item.clone());
+                candidates.push(item.clone());
             }
         }
 
-        imp.hishortu.set_items(combined);
+        if candidates.is_empty() {
+            imp.hishortu.set_items(Vec::new());
+            return;
+        }
+
+        let prev_ids = imp.hero_last_batch_ids.borrow().clone();
+        if !force_rotate && !prev_ids.is_empty() && prev_ids.len() >= MAX_HERO_ITEMS {
+            return;
+        }
+
+        let mut rng = rand::rng();
+        let (mut fresh, mut previous): (Vec<_>, Vec<_>) = candidates
+            .into_iter()
+            .partition(|it| !prev_ids.contains(&it.id));
+        fresh.shuffle(&mut rng);
+        previous.shuffle(&mut rng);
+
+        let mut batch: Vec<SimpleListItem> = Vec::with_capacity(MAX_HERO_ITEMS);
+        for item in fresh.into_iter().chain(previous.into_iter()) {
+            if batch.len() >= MAX_HERO_ITEMS {
+                break;
+            }
+            batch.push(item);
+        }
+
+        let next_ids: HashSet<String> = batch.iter().map(|it| it.id.clone()).collect();
+        imp.hero_last_batch_ids.replace(next_ids);
+        imp.hishortu.set_items(batch);
     }
 
     pub async fn setup_next_up(&self, enable_cache: bool, force_cache_emit: bool) {
@@ -759,8 +790,12 @@ impl HomePage {
         while let Some(event) = events.recv().await {
             match event {
                 CacheEvent::Data { data, .. } => {
-                    if matches!(collection_type.as_deref(), Some(MOVIES | TV_SHOWS)) {
+                    if !matches!(
+                        collection_type.as_deref(),
+                        Some(MUSIC | BOOKS | LIVE_TV)
+                    ) {
                         let mut pool = self.imp().latest_hero_pool.borrow_mut();
+                        let mut added_any = false;
                         for candidate in &data {
                             let has_backdrop = candidate
                                 .backdrop_image_tags
@@ -774,10 +809,14 @@ impl HomePage {
                                 && !pool.iter().any(|existing| existing.id == candidate.id)
                             {
                                 pool.push(candidate.clone());
+                                added_any = true;
                             }
                         }
                         drop(pool);
-                        self.sync_hero_carousel();
+                        if added_any {
+                            let rotate = self.imp().hero_rotation_pending.replace(false);
+                            self.sync_hero_carousel(rotate);
+                        }
                     }
                     hortu.set_items(data);
                     // Once this shelf expands (or stays empty), check if the next pending shelf is now in view.

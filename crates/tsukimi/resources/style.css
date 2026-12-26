@@ -1306,16 +1306,12 @@ button.pill.suggested-action:active {
     background-image:
         linear-gradient(to top,
             @window_bg_color 0%,
-            color-mix(in srgb, @window_bg_color 84%, transparent) 9%,
-            color-mix(in srgb, @window_bg_color 36%, transparent) 24%,
-            transparent 46%),
-        linear-gradient(90deg,
-            color-mix(in srgb, @window_bg_color 82%, transparent) 0%,
-            color-mix(in srgb, @window_bg_color 46%, transparent) 26%,
-            transparent 54%),
+            color-mix(in srgb, @window_bg_color 84%, transparent) 10%,
+            color-mix(in srgb, @window_bg_color 34%, transparent) 26%,
+            transparent 48%),
         linear-gradient(180deg,
-            color-mix(in srgb, @window_bg_color 34%, transparent) 0%,
-            transparent 18%);
+            color-mix(in srgb, @window_bg_color 30%, transparent) 0%,
+            transparent 16%);
 }
 
 .rex-hero-play-btn {
@@ -1488,16 +1484,12 @@ button.rex-hero-dot.active {
         background-image:
             linear-gradient(to top,
                 @window_bg_color 0%,
-                color-mix(in srgb, @window_bg_color 84%, transparent) 9%,
-                color-mix(in srgb, @window_bg_color 38%, transparent) 25%,
-                transparent 46%),
-            linear-gradient(90deg,
-                color-mix(in srgb, @window_bg_color 82%, transparent) 0%,
-                color-mix(in srgb, @window_bg_color 44%, transparent) 28%,
-                transparent 56%),
+                color-mix(in srgb, @window_bg_color 84%, transparent) 10%,
+                color-mix(in srgb, @window_bg_color 36%, transparent) 26%,
+                transparent 48%),
             linear-gradient(180deg,
-                rgba(10, 12, 18, 0.44) 0%,
-                transparent 18%);
+                rgba(10, 12, 18, 0.42) 0%,
+                transparent 16%);
     }
 
     .rex-hero-play-btn {

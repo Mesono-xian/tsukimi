@@ -52,9 +52,9 @@ use crate::{
 };
 
 const MAX_HERO_SLIDES: usize = 6;
-const MAX_LOGO_WIDTH: f32 = 380.0;
-const MAX_LOGO_HEIGHT: f32 = 104.0;
-const AUTO_ADVANCE_SECS: u64 = 8;
+const MAX_LOGO_WIDTH: f32 = 520.0;
+const MAX_LOGO_HEIGHT: f32 = 156.0;
+const AUTO_ADVANCE_SECS: u64 = 1;
 
 static HERO_IMAGE_SEMAPHORE: LazyLock<tokio::sync::Semaphore> =
     LazyLock::new(|| tokio::sync::Semaphore::new(4));
@@ -99,8 +99,6 @@ mod imp {
         pub hero_title: TemplateChild<gtk::Label>,
         #[template_child]
         pub hero_subtitle: TemplateChild<gtk::Label>,
-        #[template_child]
-        pub hero_overview: TemplateChild<gtk::Label>,
         #[template_child]
         pub prev_button: TemplateChild<gtk::Button>,
         #[template_child]
@@ -311,7 +309,7 @@ impl ResumeCarousel {
                 glib::ControlFlow::Break,
                 move || {
                     let imp = obj.imp();
-                    if !imp.hovering.get() && obj.is_mapped() && imp.items.borrow().len() > 1 {
+                    if obj.is_mapped() && imp.items.borrow().len() > 1 {
                         obj.step_slide(1);
                     }
                     glib::ControlFlow::Continue
@@ -507,7 +505,7 @@ impl ResumeCarousel {
                 Self::fade_in_widget(
                     &imp.backdrop_fade,
                     imp.backdrop_picture.upcast_ref::<gtk::Widget>(),
-                    320,
+                    220,
                 );
             } else {
                 Self::stop_animation(&imp.backdrop_fade);
@@ -642,13 +640,6 @@ impl ResumeCarousel {
                 || imp.official_label.is_visible()
                 || imp.meta_label.is_visible(),
         );
-
-        let overview = item
-            .overview()
-            .map(|s| s.split_whitespace().collect::<Vec<_>>().join(" "))
-            .unwrap_or_default();
-        imp.hero_overview.set_label(&overview);
-        imp.hero_overview.set_visible(!overview.is_empty());
 
         let play_label = if pos_secs > 0 {
             format!("{} {}", gettext("Resume"), format_duration(pos_secs as i64))

@@ -35,135 +35,77 @@
               </object>
             </child>
             <child type="overlay">
-              <object class="AdwClamp">
-                <property name="maximum-size">1360</property>
-                <property name="tightening-threshold">720</property>
-                <property name="hexpand">True</property>
+              <object class="GtkBox" id="hud_box">
+                <property name="orientation">vertical</property>
+                <property name="spacing">10</property>
+                <property name="halign">center</property>
                 <property name="valign">end</property>
+                <property name="margin-start">48</property>
+                <property name="margin-end">48</property>
+                <property name="margin-bottom">44</property>
                 <child>
-                  <object class="GtkBox" id="hud_box">
-                    <property name="orientation">vertical</property>
-                    <property name="spacing">10</property>
-                    <property name="halign">start</property>
+                  <object class="FixedBin" id="hero_logo_frame">
+                    <property name="visible">False</property>
+                    <property name="halign">center</property>
                     <property name="valign">end</property>
-                    <property name="margin-start">42</property>
-                    <property name="margin-end">42</property>
-                    <property name="margin-bottom">46</property>
-                    <child>
-                      <object class="FixedBin" id="hero_logo_frame">
-                        <property name="visible">False</property>
-                        <property name="halign">start</property>
-                        <property name="valign">end</property>
-                        <property name="hexpand">False</property>
-                        <property name="vexpand">False</property>
+                    <property name="hexpand">False</property>
+                    <property name="vexpand">False</property>
+                    <property name="can-target">False</property>
+                    <property name="child">
+                      <object class="GtkPicture" id="hero_logo">
+                        <property name="content-fit">contain</property>
+                        <property name="hexpand">True</property>
+                        <property name="vexpand">True</property>
                         <property name="can-target">False</property>
-                        <property name="child">
-                          <object class="GtkPicture" id="hero_logo">
-                            <property name="content-fit">contain</property>
-                            <property name="hexpand">True</property>
-                            <property name="vexpand">True</property>
-                            <property name="can-target">False</property>
-                            <style>
-                              <class name="resume-carousel-logo"/>
-                            </style>
-                          </object>
-                        </property>
-                      </object>
-                    </child>
-                    <child>
-                      <object class="GtkLabel" id="hero_title">
-                        <property name="halign">start</property>
-                        <property name="xalign">0</property>
-                        <property name="ellipsize">end</property>
-                        <property name="lines">1</property>
-                        <property name="max-width-chars">34</property>
                         <style>
-                          <class name="title-1"/>
-                          <class name="resume-carousel-title"/>
+                          <class name="resume-carousel-logo"/>
                         </style>
                       </object>
-                    </child>
+                    </property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkLabel" id="hero_title">
+                    <property name="halign">center</property>
+                    <property name="justify">center</property>
+                    <property name="ellipsize">end</property>
+                    <property name="lines">1</property>
+                    <property name="max-width-chars">34</property>
+                    <style>
+                      <class name="title-1"/>
+                      <class name="resume-carousel-title"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkBox" id="eyebrow_box">
+                    <property name="orientation">horizontal</property>
+                    <property name="spacing">8</property>
+                    <property name="halign">center</property>
+                    <property name="valign">center</property>
                     <child>
-                      <object class="GtkBox" id="eyebrow_box">
+                      <object class="GtkBox" id="rating_box">
                         <property name="orientation">horizontal</property>
-                        <property name="spacing">8</property>
+                        <property name="spacing">4</property>
                         <property name="valign">center</property>
+                        <property name="visible">False</property>
+                        <style>
+                          <class name="resume-carousel-chip"/>
+                        </style>
                         <child>
-                          <object class="GtkBox" id="rating_box">
-                            <property name="orientation">horizontal</property>
-                            <property name="spacing">4</property>
-                            <property name="valign">center</property>
-                            <property name="visible">False</property>
+                          <object class="GtkImage">
+                            <property name="icon-name">starred-symbolic</property>
+                            <property name="pixel-size">12</property>
                             <style>
-                              <class name="resume-carousel-chip"/>
+                              <class name="resume-carousel-star"/>
                             </style>
-                            <child>
-                              <object class="GtkImage">
-                                <property name="icon-name">starred-symbolic</property>
-                                <property name="pixel-size">12</property>
-                                <style>
-                                  <class name="resume-carousel-star"/>
-                                </style>
-                              </object>
-                            </child>
-                            <child>
-                              <object class="GtkLabel" id="rating_label">
-                                <property name="valign">center</property>
-                                <style>
-                                  <class name="caption-heading"/>
-                                  <class name="numeric"/>
-                                </style>
-                              </object>
-                            </child>
                           </object>
                         </child>
                         <child>
-                          <object class="GtkBox" id="critic_box">
-                            <property name="orientation">horizontal</property>
-                            <property name="spacing">4</property>
+                          <object class="GtkLabel" id="rating_label">
                             <property name="valign">center</property>
-                            <property name="visible">False</property>
                             <style>
-                              <class name="resume-carousel-chip"/>
-                              <class name="critic"/>
-                            </style>
-                            <child>
-                              <object class="GtkLabel">
-                                <property name="label">RT</property>
-                                <property name="valign">center</property>
-                                <style>
-                                  <class name="caption-heading"/>
-                                  <class name="resume-carousel-critic-tag"/>
-                                </style>
-                              </object>
-                            </child>
-                            <child>
-                              <object class="GtkLabel" id="critic_label">
-                                <property name="valign">center</property>
-                                <style>
-                                  <class name="caption-heading"/>
-                                  <class name="numeric"/>
-                                </style>
-                              </object>
-                            </child>
-                          </object>
-                        </child>
-                        <child>
-                          <object class="GtkLabel" id="official_label">
-                            <property name="valign">center</property>
-                            <property name="visible">False</property>
-                            <style>
-                              <class name="resume-carousel-chip"/>
                               <class name="caption-heading"/>
-                            </style>
-                          </object>
-                        </child>
-                        <child>
-                          <object class="GtkLabel" id="meta_label">
-                            <property name="valign">center</property>
-                            <style>
-                              <class name="resume-carousel-meta"/>
-                              <class name="caption"/>
                               <class name="numeric"/>
                             </style>
                           </object>
@@ -171,67 +113,104 @@
                       </object>
                     </child>
                     <child>
-                      <object class="GtkLabel" id="hero_subtitle">
-                        <property name="halign">start</property>
+                      <object class="GtkBox" id="critic_box">
+                        <property name="orientation">horizontal</property>
+                        <property name="spacing">4</property>
                         <property name="valign">center</property>
-                        <property name="xalign">0</property>
-                        <property name="ellipsize">end</property>
-                        <property name="lines">1</property>
-                        <property name="max-width-chars">48</property>
-                        <style>
-                          <class name="heading"/>
-                          <class name="resume-carousel-subtitle"/>
-                        </style>
-                      </object>
-                    </child>
-                    <child>
-                      <object class="GtkLabel" id="hero_overview">
-                        <property name="halign">start</property>
-                        <property name="xalign">0</property>
-                        <property name="wrap">True</property>
-                        <property name="wrap-mode">word-char</property>
-                        <property name="ellipsize">end</property>
-                        <property name="lines">2</property>
-                        <property name="max-width-chars">54</property>
                         <property name="visible">False</property>
                         <style>
-                          <class name="resume-carousel-overview"/>
+                          <class name="resume-carousel-chip"/>
+                          <class name="critic"/>
+                        </style>
+                        <child>
+                          <object class="GtkLabel">
+                            <property name="label">RT</property>
+                            <property name="valign">center</property>
+                            <style>
+                              <class name="caption-heading"/>
+                              <class name="resume-carousel-critic-tag"/>
+                            </style>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkLabel" id="critic_label">
+                            <property name="valign">center</property>
+                            <style>
+                              <class name="caption-heading"/>
+                              <class name="numeric"/>
+                            </style>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkLabel" id="official_label">
+                        <property name="valign">center</property>
+                        <property name="visible">False</property>
+                        <style>
+                          <class name="resume-carousel-chip"/>
+                          <class name="caption-heading"/>
                         </style>
                       </object>
                     </child>
                     <child>
-                      <object class="GtkBox">
-                        <property name="orientation">horizontal</property>
-                        <property name="spacing">10</property>
-                        <property name="margin-top">6</property>
-                        <child>
-                          <object class="GtkButton" id="play_button">
-                            <property name="valign">center</property>
-                            <signal name="clicked" handler="on_play_clicked" swapped="yes"/>
-                            <property name="child">
-                              <object class="AdwButtonContent" id="play_button_content">
-                                <property name="icon-name">media-playback-start-symbolic</property>
-                                <property name="label" translatable="yes">Play</property>
-                              </object>
-                            </property>
-                            <style>
-                              <class name="pill"/>
-                              <class name="rex-hero-play-btn"/>
-                            </style>
+                      <object class="GtkLabel" id="meta_label">
+                        <property name="valign">center</property>
+                        <style>
+                          <class name="resume-carousel-meta"/>
+                          <class name="caption"/>
+                          <class name="numeric"/>
+                        </style>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkLabel" id="hero_subtitle">
+                    <property name="halign">center</property>
+                    <property name="valign">center</property>
+                    <property name="justify">center</property>
+                    <property name="ellipsize">end</property>
+                    <property name="lines">1</property>
+                    <property name="max-width-chars">48</property>
+                    <style>
+                      <class name="heading"/>
+                      <class name="resume-carousel-subtitle"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkBox">
+                    <property name="orientation">horizontal</property>
+                    <property name="halign">center</property>
+                    <property name="spacing">10</property>
+                    <property name="margin-top">4</property>
+                    <child>
+                      <object class="GtkButton" id="play_button">
+                        <property name="valign">center</property>
+                        <signal name="clicked" handler="on_play_clicked" swapped="yes"/>
+                        <property name="child">
+                          <object class="AdwButtonContent" id="play_button_content">
+                            <property name="icon-name">media-playback-start-symbolic</property>
+                            <property name="label" translatable="yes">Play</property>
                           </object>
-                        </child>
-                        <child>
-                          <object class="GtkButton" id="info_button">
-                            <property name="valign">center</property>
-                            <property name="icon-name">help-about-symbolic</property>
-                            <property name="tooltip-text" translatable="yes">Details</property>
-                            <signal name="clicked" handler="on_details_clicked" swapped="yes"/>
-                            <style>
-                              <class name="circular"/>
-                              <class name="rex-hero-secondary-btn"/>
-                            </style>
-                          </object>
-                        </child>
+                        </property>
+                        <style>
+                          <class name="pill"/>
+                          <class name="rex-hero-play-btn"/>
+                        </style>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkButton" id="info_button">
+                        <property name="valign">center</property>
+                        <property name="icon-name">help-about-symbolic</property>
+                        <property name="tooltip-text" translatable="yes">Details</property>
+                        <signal name="clicked" handler="on_details_clicked" swapped="yes"/>
+                        <style>
+                          <class name="circular"/>
+                          <class name="rex-hero-secondary-btn"/>
+                        </style>
                       </object>
                     </child>
                   </object>
