@@ -105,6 +105,25 @@ impl ContextedMPV {
         self.mpv.command("sub-add", &[url, "select"]);
     }
 
+    pub fn add_sub_with_meta(
+        &self, url: &str, flags: &str, title: Option<&str>, lang: Option<&str>,
+    ) {
+        match (title, lang) {
+            (Some(title), Some(lang)) => {
+                self.mpv.command("sub-add", &[url, flags, title, lang]);
+            }
+            (Some(title), None) => {
+                self.mpv.command("sub-add", &[url, flags, title]);
+            }
+            (None, Some(lang)) => {
+                self.mpv.command("sub-add", &[url, flags, "", lang]);
+            }
+            (None, None) => {
+                self.mpv.command("sub-add", &[url, flags]);
+            }
+        }
+    }
+
     pub fn load_video(&self, url: &str) {
         prepare_load();
 

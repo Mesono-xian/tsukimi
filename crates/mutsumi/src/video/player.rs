@@ -288,6 +288,12 @@ impl MutsumiVideoPlayer {
         self.backend_ref().add_sub(url);
     }
 
+    pub fn add_sub_with_meta(
+        &self, url: &str, flags: &str, title: Option<&str>, lang: Option<&str>,
+    ) {
+        self.mpv().add_sub_with_meta(url, flags, title, lang);
+    }
+
     pub fn pause(&self, pause: bool) {
         self.backend_ref().pause(pause);
     }

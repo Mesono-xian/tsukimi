@@ -473,7 +473,8 @@ impl AccountSettings {
                 };
                 if let Some(source) = source
                     && let Ok(avatar) = resolve_picture_file(source).await
-                    && let Ok(texture) = gtk::gdk::Texture::from_file(&avatar)
+                    && let Ok(texture) =
+                        crate::ui::widgets::image_paintable::decode_texture_from_file(&avatar)
                 {
                     obj.imp().avatar.set_custom_image(Some(&texture));
                 }

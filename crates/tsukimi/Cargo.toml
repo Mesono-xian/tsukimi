@@ -74,6 +74,16 @@ gdk-wayland = { workspace = true, features = [
   "wayland_crate",
 ] }
 
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+image = { version = "0.25", default-features = false, features = [
+  "webp",
+  "jpeg",
+  "png",
+  "gif",
+  "bmp",
+  "tiff",
+] }
+
 [target.'cfg(target_os = "android")'.dependencies]
 webpki-root-certs.workspace = true
 

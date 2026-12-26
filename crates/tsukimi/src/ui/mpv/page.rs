@@ -38,7 +38,6 @@ use crate::{
             Back,
             MediaSegmentType,
             MediaSource,
-            MediaStream,
         },
     },
     close_on_error,
@@ -93,6 +92,17 @@ impl MpvTrackKind {
 enum MediaSourceFallback {
     DirectPlay(String),
     PlaybackInfo,
+}
+
+#[derive(Clone, Debug)]
+pub struct ExternalSubtitle {
+    pub item_id: String,
+    pub media_source_id: String,
+    pub stream_index: i64,
+    pub title: String,
+    pub lang: String,
+    pub url: Option<String>,
+    pub loaded: bool,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -213,7 +223,8 @@ mod imp {
         pub x: Cell<f64>,
         pub y: Cell<f64>,
         pub last_motion_time: Cell<i64>,
-        pub suburl: RefCell<Option<String>>,
+        pub initial_external_sub: RefCell<Option<(String, Option<String>, Option<String>)>>,
+        pub external_subtitles: RefCell<Vec<super::ExternalSubtitle>>,
         pub(super) media_source_fallback: RefCell<Option<MediaSourceFallback>>,
         pub skippable_segments: RefCell<Option<Vec<MediaSegment>>>,
         pub current_segment_end: Cell<Option<f64>>,
@@ -684,6 +695,8 @@ impl MPVPage {
     fn mark_stream_failed(&self) {
         let imp = self.imp();
         imp.file_loaded.set(false);
+        imp.initial_external_sub.replace(None);
+        imp.external_subtitles.borrow_mut().clear();
         imp.media_source_fallback.take();
         imp.trickplay.reset(&imp.video_scale);
         imp.video_scale.hide_preview();
@@ -707,6 +720,8 @@ impl MPVPage {
         let imp = self.imp();
         imp.video.player().push_an_empty_texture();
         imp.file_loaded.set(false);
+        imp.initial_external_sub.replace(None);
+        imp.external_subtitles.borrow_mut().clear();
         imp.media_source_fallback.take();
         imp.trickplay.reset(&imp.video_scale);
         imp.video_scale.hide_preview();
@@ -843,9 +858,43 @@ impl MPVPage {
                 imp.trickplay
                     .load(id.to_owned(), media_source.id.to_owned(), &imp.video_scale);
 
+                let mut external_subtitles: Vec<ExternalSubtitle> = media_source
+                    .media_streams
+                    .iter()
+                    .filter(|stream| stream.stream_type == "Subtitle" && stream.is_external)
+                    .map(|stream| {
+                        let title = stream
+                            .display_title
+                            .clone()
+                            .or_else(|| stream.title.clone())
+                            .unwrap_or_else(|| format!("Subtitle #{}", stream.index));
+                        let lang = stream
+                            .language
+                            .clone()
+                            .or_else(|| stream.display_language.clone())
+                            .unwrap_or_default();
+                        let url = stream
+                            .delivery_url
+                            .as_deref()
+                            .map(|u| JELLYFIN_CLIENT.resolve_url(u));
+                        ExternalSubtitle {
+                            item_id: id.to_owned(),
+                            media_source_id: media_source.id.to_owned(),
+                            stream_index: stream.index,
+                            title,
+                            lang,
+                            url,
+                            loaded: false,
+                        }
+                    })
+                    .collect();
+
                 let media_stream =
                     if let Some(sub_stream_index) = selected.as_ref().map(|s| s.sub_index) {
-                        media_source.media_streams.get(sub_stream_index as usize)
+                        media_source
+                            .media_streams
+                            .iter()
+                            .find(|stream| stream.index == sub_stream_index)
                     } else {
                         let sub_version_list: Vec<_> = media_source
                             .media_streams
@@ -859,8 +908,12 @@ impl MPVPage {
                             })
                             .collect();
 
-                        make_subtitle_version_choice(sub_version_list)
-                            .and_then(|index| media_source.media_streams.get(index.0 as usize))
+                        make_subtitle_version_choice(sub_version_list).and_then(|index| {
+                            media_source
+                                .media_streams
+                                .iter()
+                                .find(|stream| stream.index == index.0)
+                        })
                     };
 
                 if let Some(slang) = selected.map(|s| s.sub_lang) {
@@ -870,24 +923,47 @@ impl MPVPage {
                         .set_slang(SETTINGS.mpv_subtitle_preferred_lang_str());
                 }
 
-                let sub_url = match media_stream {
-                    Some(stream) if stream.is_external => match &stream.delivery_url {
-                        Some(url) => Some(JELLYFIN_CLIENT.resolve_url(url)),
-                        None => {
-                            println!("External Subtitle without selected source");
-                            imp.obj()
-                                .external_sub_url_without_selected_source(
-                                    id.to_owned(),
-                                    stream,
-                                    media_source.id.to_owned(),
-                                )
-                                .await
+                let initial_external_sub = match media_stream {
+                    Some(stream) if stream.is_external => {
+                        let resolved_url = match &stream.delivery_url {
+                            Some(url) => Some(JELLYFIN_CLIENT.resolve_url(url)),
+                            None => {
+                                imp.obj()
+                                    .external_sub_url_without_selected_source(
+                                        id.to_owned(),
+                                        stream.index,
+                                        media_source.id.to_owned(),
+                                    )
+                                    .await
+                            }
+                        };
+                        if let Some(url) = resolved_url {
+                            let title = stream
+                                .display_title
+                                .clone()
+                                .or_else(|| stream.title.clone());
+                            let lang = stream
+                                .language
+                                .clone()
+                                .or_else(|| stream.display_language.clone())
+                                .filter(|s| !s.is_empty());
+                            if let Some(ext) = external_subtitles
+                                .iter_mut()
+                                .find(|e| e.stream_index == stream.index)
+                            {
+                                ext.url = Some(url.clone());
+                                ext.loaded = true;
+                            }
+                            Some((url, title, lang))
+                        } else {
+                            None
                         }
-                    },
+                    }
                     _ => None,
                 };
 
-                imp.suburl.replace(sub_url);
+                imp.external_subtitles.replace(external_subtitles);
+                imp.initial_external_sub.replace(initial_external_sub);
 
                 let Some((primary_url, fallback)) =
                     media_source_url(media_source, playback_info.play_session_id.as_deref())
@@ -996,9 +1072,8 @@ impl MPVPage {
     }
 
     async fn external_sub_url_without_selected_source(
-        &self, id: String, media_stream: &MediaStream, media_source_id: String,
+        &self, id: String, stream_index: i64, media_source_id: String,
     ) -> Option<String> {
-        let stream_index = media_stream.index;
         let media_source_id_clone = media_source_id.to_owned();
         let playback_info = spawn_tokio(async move {
             JELLYFIN_CLIENT
@@ -1015,11 +1090,77 @@ impl MPVPage {
 
         let url = media_source?
             .media_streams
-            .get(stream_index as usize)?
+            .iter()
+            .find(|stream| stream.index == stream_index)?
             .delivery_url
             .to_owned()?;
 
         Some(JELLYFIN_CLIENT.resolve_url(&url))
+    }
+
+    fn load_and_select_external_subtitle(&self, stream_index: i64) {
+        let entry = {
+            let mut list = self.imp().external_subtitles.borrow_mut();
+            if let Some(ext) = list
+                .iter_mut()
+                .find(|e| e.stream_index == stream_index && !e.loaded)
+            {
+                ext.loaded = true;
+                Some(ext.clone())
+            } else {
+                None
+            }
+        };
+
+        let Some(entry) = entry else {
+            return;
+        };
+
+        spawn(glib::clone!(
+            #[weak(rename_to = obj)]
+            self,
+            async move {
+                let url = match entry.url {
+                    Some(url) => Some(url),
+                    None => {
+                        obj.external_sub_url_without_selected_source(
+                            entry.item_id,
+                            entry.stream_index,
+                            entry.media_source_id,
+                        )
+                        .await
+                    }
+                };
+
+                let Some(url) = url else {
+                    if let Some(ext) = obj
+                        .imp()
+                        .external_subtitles
+                        .borrow_mut()
+                        .iter_mut()
+                        .find(|e| e.stream_index == stream_index)
+                    {
+                        ext.loaded = false;
+                    }
+                    obj.toast(gettext("Failed to load external subtitle"));
+                    return;
+                };
+
+                let imp = obj.imp();
+                if let Some(ext) = imp
+                    .external_subtitles
+                    .borrow_mut()
+                    .iter_mut()
+                    .find(|e| e.stream_index == stream_index)
+                {
+                    ext.url = Some(url.clone());
+                }
+
+                let lang = (!entry.lang.is_empty()).then_some(entry.lang.as_str());
+                imp.video
+                    .add_sub_with_meta(&url, "select", Some(&entry.title), lang);
+            }
+        ));
     }
 
     async fn set_audio_and_video_tracks_dropdown(&self, value: MpvTracks) {
@@ -1079,6 +1220,34 @@ impl MPVPage {
                 }
             ));
             listbox.append(&row);
+        }
+
+        if matches!(kind, MpvTrackKind::Subtitle) {
+            let pending_externals: Vec<ExternalSubtitle> = self
+                .imp()
+                .external_subtitles
+                .borrow()
+                .iter()
+                .filter(|ext| !ext.loaded)
+                .cloned()
+                .collect();
+
+            for ext in pending_externals {
+                let row = CheckRow::new();
+                row.set_title(&ext.title);
+                row.set_subtitle(&ext.lang);
+                let check = &row.imp().check.get();
+                check.set_group(Some(none_check));
+                let stream_index = ext.stream_index;
+                row.connect_activated(glib::clone!(
+                    #[weak(rename_to = obj)]
+                    self,
+                    move |_| {
+                        obj.load_and_select_external_subtitle(stream_index);
+                    }
+                ));
+                listbox.append(&row);
+            }
         }
     }
 
@@ -1345,8 +1514,9 @@ impl MPVPage {
             imp.danmakw.set_visible(true);
         }
 
-        if let Some(suburl) = imp.suburl.borrow().as_ref() {
-            imp.video.add_sub(suburl);
+        if let Some((suburl, title, lang)) = imp.initial_external_sub.borrow().as_ref() {
+            imp.video
+                .add_sub_with_meta(suburl, "select", title.as_deref(), lang.as_deref());
         }
         self.notify_playing();
         self.update_timeout();

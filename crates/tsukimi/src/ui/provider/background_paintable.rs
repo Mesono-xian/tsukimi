@@ -40,7 +40,9 @@ mod imp {
             let texture = self.texture.borrow();
             let texture = if texture.is_none() || self.pic.borrow().as_ref() != Some(file) {
                 drop(texture);
-                let Ok(new_texture) = gdk::Texture::from_file(file) else {
+                let Ok(new_texture) =
+                    crate::ui::widgets::image_paintable::decode_texture_from_file(file)
+                else {
                     return;
                 };
                 *self.texture.borrow_mut() = Some(new_texture.to_owned());

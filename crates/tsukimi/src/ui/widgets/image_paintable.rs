@@ -239,7 +239,6 @@ mod backend {
     use gtk::{
         gdk,
         gio,
-        glib,
         prelude::*,
     };
 
@@ -269,10 +268,7 @@ mod backend {
     }
 
     async fn decode_texture(bytes: Vec<u8>) -> Result<gdk::Texture> {
-        tokio::task::spawn_blocking(move || {
-            Ok::<_, anyhow::Error>(gdk::Texture::from_bytes(&glib::Bytes::from_owned(bytes))?)
-        })
-        .await?
+        tokio::task::spawn_blocking(move || super::decode_texture_bytes(bytes)).await?
     }
 
     pub async fn paintable_from_source(
@@ -356,6 +352,59 @@ mod backend {
 
         Ok(texture.upcast())
     }
+}
+
+pub fn decode_texture_bytes(bytes: Vec<u8>) -> anyhow::Result<gtk::gdk::Texture> {
+    use gtk::{
+        gdk,
+        glib,
+        prelude::*,
+    };
+
+    if let Ok(texture) = gdk::Texture::from_bytes(&glib::Bytes::from(bytes.as_slice())) {
+        return Ok(texture);
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    {
+        let img = image::load_from_memory(&bytes)?;
+        let rgba = img.to_rgba8();
+        let (width, height) = rgba.dimensions();
+        let stride = (width as usize) * 4;
+        let raw = glib::Bytes::from_owned(rgba.into_raw());
+        Ok(gdk::MemoryTexture::new(
+            width as i32,
+            height as i32,
+            gdk::MemoryFormat::R8g8b8a8,
+            &raw,
+            stride,
+        )
+        .upcast())
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        Ok(gdk::Texture::from_bytes(&glib::Bytes::from_owned(bytes))?)
+    }
+}
+
+pub fn decode_texture_from_file(file: &gtk::gio::File) -> anyhow::Result<gtk::gdk::Texture> {
+    use gtk::{
+        gdk,
+        prelude::*,
+    };
+
+    if let Ok(texture) = gdk::Texture::from_file(file) {
+        return Ok(texture);
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    if let Some(path) = file.path() {
+        let bytes = std::fs::read(path)?;
+        return decode_texture_bytes(bytes);
+    }
+
+    Ok(gdk::Texture::from_file(file)?)
 }
 
 pub use backend::{

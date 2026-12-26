@@ -694,7 +694,7 @@ impl TrickplayController {
                         let Some(bytes) = archive.frame_bytes(frame_index) else {
                             bail!("BIF frame {frame_index} out of range");
                         };
-                        Ok(gdk::Texture::from_bytes(&glib::Bytes::from(bytes))?)
+                        crate::ui::widgets::image_paintable::decode_texture_bytes(bytes.to_vec())
                     })
                     .await
                     .map_err(|e| anyhow::anyhow!("BIF decode task failed: {e}"))?
@@ -829,8 +829,9 @@ impl TrickplayController {
 }
 
 async fn decode_texture(bytes: Vec<u8>) -> Result<gdk::Texture> {
-    tokio::task::spawn_blocking(move || gdk::Texture::from_bytes(&glib::Bytes::from_owned(bytes)))
-        .await
-        .map_err(|e| anyhow::anyhow!("Thumbnail decode task failed: {e}"))?
-        .map_err(Into::into)
+    tokio::task::spawn_blocking(move || {
+        crate::ui::widgets::image_paintable::decode_texture_bytes(bytes)
+    })
+    .await
+    .map_err(|e| anyhow::anyhow!("Thumbnail decode task failed: {e}"))?
 }

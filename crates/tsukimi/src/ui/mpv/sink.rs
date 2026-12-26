@@ -109,6 +109,12 @@ impl MPVPlaySink {
         self.player().add_sub(url)
     }
 
+    pub fn add_sub_with_meta(
+        &self, url: &str, flags: &str, title: Option<&str>, lang: Option<&str>,
+    ) {
+        self.player().add_sub_with_meta(url, flags, title, lang)
+    }
+
     pub fn seek_forward(&self, value: i64) {
         self.player().seek_forward(value)
     }
